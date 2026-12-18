@@ -11,6 +11,7 @@ const BRON = (n) => {
   if (['barbarian', 'rogue', 'rogue_hooded', 'mage', 'bewegingen', 'axe_1handed', 'shield_round_color', 'shield_round_barbarian', 'arrow'].includes(n)) return { bron: 'KayKit Character Pack: Adventurers 1.0', maker: 'Kay Lousberg', licentie: 'CC0', url: 'https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0' };
   if (['munten', 'kist'].includes(n)) return { bron: 'KayKit Dungeon Remastered 1.0', maker: 'Kay Lousberg', licentie: 'CC0', url: 'https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0' };
   if (n === 'langschip') return { bron: 'Viking Boat (Poly Pizza)', maker: 'Quaternius', licentie: 'CC0', url: 'https://poly.pizza/m/J7SCPiNoSy' };
+  if (n === 'helm') return { bron: 'Viking Helmet (Poly Pizza)', maker: 'Michael Fuchs', licentie: 'CC BY 3.0', url: 'https://poly.pizza/m/apPuLbVJ4N5' };
   if (n === 'raaf') return { bron: 'Flying Raven (Poly Pizza)', maker: 'Google Data Arts', licentie: 'CC BY 3.0', url: 'https://poly.pizza/m/p4puYPVor6' };
   return { bron: 'KayKit Medieval Hexagon Pack 1.0', maker: 'Kay Lousberg', licentie: 'CC0', url: 'https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0', textuur: 'gedeelde kleurenkaart hexagons_medieval.png (1024 px, gras groener gemaakt)' };
 };

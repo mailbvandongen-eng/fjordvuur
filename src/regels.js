@@ -1,6 +1,6 @@
 // Spelregels zonder beeld: eilanden maken, bouwen, grondstoffen, de strijd. Draait ook in node (tools/test.mjs).
 import {
-  LEVELS, GEBOUWEN, AANTAL, NATUUR, KRIJGERS, KRACHTEN, RICHTINGEN, MAX_NIVEAU, SMIDSE_GROEI, TOCHTEN_PER_ZOMER,
+  LEVELS, VERDEDIGERS, GEBOUWEN, AANTAL, NATUUR, KRIJGERS, KRACHTEN, RICHTINGEN, MAX_NIVEAU, SMIDSE_GROEI, TOCHTEN_PER_ZOMER,
   hexNaarXZ, xzNaarHex, sleutel, hexAfstand, kosten, hpVan, schadeVan, opbrengst, OPSLAG_MIN, schepenVoor, ruimtePerSchip, startGunst, smidseKosten, buit, eilandLijst,
 } from './data.js';
 
@@ -69,7 +69,7 @@ export function maakVijandEiland(eiland) {
   } else {
     gebouwen.push({ type: 'hal', niveau: hn, q: 0, r: 0, hoofd: true });
     const tl = 1 + Math.floor((s - 1) / 3);
-    const torens = 1 + Math.floor(s * 0.45), werpen = Math.floor((s - 1) / 3), wachten = Math.floor((s - 3) / 4);
+    const torens = 1 + Math.floor(s * 0.38), werpen = Math.floor((s - 1) / 3), wachten = Math.floor((s - 3) / 4);
     for (let i = 0; i < wachten; i++) plaats('wacht', tl, 'midden');
     for (let i = 0; i < werpen; i++) plaats('werp', tl, 'midden');
     for (let i = 0; i < torens; i++) plaats('toren', tl, 'rand');
@@ -226,6 +226,20 @@ export class Strijd {
     this.tijd = 0; this.uitslag = null; this.raaf = null; this.ev = []; this.gevallen = 0; this.buit = { hout: 0, steen: 0, zilver: 0 };
     // stranden: kusttegels met water aan de zeekant
     this.stranden = [...vorm.land.values()].filter(h => h.kust);
+    // verdedigers: komen naar buiten als er aanvallers dichtbij komen (Bob 19-12: er moet weerstand zijn)
+    this.verdNiveau = Math.max(0, Math.round((this.hoofd?.niveau || 1) - 1));
+    for (const g of this.gebouwen) g.verdedigers = VERDEDIGERS[g.type]?.(this.hoofd?.niveau || 1) || [];
+  }
+  roepVerdedigers(g) {
+    if (!g.verdedigers.length || g.weg && !g.hoofd) return;
+    const lijst = g.verdedigers; g.verdedigers = [];
+    lijst.forEach((soort, n) => {
+      const d = KRIJGERS[soort], f = Math.pow(SMIDSE_GROEI, this.verdNiveau) * 0.7, a = this.rnd() * Math.PI * 2;
+      const k = { id: volgId++, soort, kant: 'verdediging', thuis: g, x: g.x + Math.cos(a) * (g.straal + 0.25), z: g.z + Math.sin(a) * (g.straal + 0.25),
+        hp: d.hp * f, max: d.hp * f, schade: d.schade * f, wacht: 0.2 + n * 0.35, doel: null, punt: null, weg: false, kijk: a, actie: 'staat', vast: 0 };
+      this.krijgers.push(k); this.ev.push({ t: 'krijger', k, uit: g.id });
+    });
+    this.ev.push({ t: 'alarm', id: g.id, x: g.x, z: g.z });
   }
   get hoofd() { return this.gebouwen.find(g => g.hoofd || g.type === 'hal'); }
   // Een schip landt op het dichtstbijzijnde strand bij (x, z)
@@ -264,13 +278,14 @@ export class Strijd {
     this.gunst -= prijs; this.krachtPrijs[naam] += k.erbij;
     if (naam === 'bliksem') {
       if (this.aanval) { for (const g of this.gebouwen) if (!g.weg && Math.hypot(g.x - x, g.z - z) < k.straal + g.straal) this.raak(g, k.schade); }
-      else for (const kr of this.krijgers) if (!kr.weg && Math.hypot(kr.x - x, kr.z - z) < k.straal) this.raakKrijger(kr, k.schade);
+      const vijand = this.aanval ? 'verdediging' : 'aanval';
+      for (const kr of this.krijgers) if (!kr.weg && kr.kant === vijand && Math.hypot(kr.x - x, kr.z - z) < k.straal + 0.3) this.raakKrijger(kr, k.schade);
     } else this.zones.push({ soort: naam, x, z, straal: k.straal, tot: this.tijd + k.duur });
     this.ev.push({ t: 'kracht', naam, x, z, straal: k.straal });
     return true;
   }
   raak(g, schade) {
-    if (g.weg) return; g.hp -= schade; this.ev.push({ t: 'raakG', id: g.id, hp: g.hp / g.max });
+    if (g.weg) return; g.hp -= schade; if (g.verdedigers.length) this.roepVerdedigers(g); this.ev.push({ t: 'raakG', id: g.id, hp: g.hp / g.max });
     if (g.hp <= 0) this.valt(g);
   }
   valt(g) {
@@ -322,21 +337,54 @@ export class Strijd {
     if (this.raaf && this.tijd > this.raaf.tot) this.raaf = null;
     this.zones = this.zones.filter(z => z.tot > this.tijd);
     // heling
-    for (const zo of this.zones) if (zo.soort === 'heling') for (const k of this.krijgers) if (!k.weg && Math.hypot(k.x - zo.x, k.z - zo.z) < zo.straal) k.hp = Math.min(k.max, k.hp + KRACHTEN.heling.perSec * dt);
+    for (const zo of this.zones) if (zo.soort === 'heling') for (const k of this.krijgers) if (!k.weg && k.kant === 'aanval' && Math.hypot(k.x - zo.x, k.z - zo.z) < zo.straal) k.hp = Math.min(k.max, k.hp + KRACHTEN.heling.perSec * dt);
     if (!this.uitslag) { this.stapKrijgers(dt); this.stapVerdediging(dt); }
     this.stapProjectielen(dt);
     // einde?
     if (!this.uitslag) {
-      const levend = this.krijgers.some(k => !k.weg), nogSchepen = this.schepen.some(s => !s.geland);
+      const levend = this.krijgers.some(k => !k.weg && k.kant === 'aanval'), nogSchepen = this.schepen.some(s => !s.geland);
       if (!levend && !nogSchepen) this.einde(false);
       else if (this.tijd >= this.maxTijd) this.einde(false);
     }
   }
+  // dichtstbijzijnde vijandelijke krijger
+  vijandBij(k, max) {
+    let best = null, bd = max;
+    for (const o of this.krijgers) { if (o.weg || o.kant === k.kant || o.wacht > 0) continue; const d = Math.hypot(o.x - k.x, o.z - k.z); if (d < bd) { bd = d; best = o; } }
+    return best;
+  }
+  slaKrijger(k, o, d) {
+    const dx = o.x - k.x, dz = o.z - k.z, afst = Math.hypot(dx, dz);
+    k.kijk = Math.atan2(dx, dz); k.actie = 'slaat'; k.klok = (k.klok || 0);
+    if (k.klok > 0) return;
+    k.klok = d.tussen;
+    if (d.bereik > 1) {
+      const vlucht = Math.max(0.25, afst / (d.werp ? 9 : 7));
+      this.projectielen.push({ soort: d.werp ? 'bijl' : 'vuurbal', doel: o, x: o.x, z: o.z, tot: this.tijd + vlucht, duur: vlucht, schade: k.schade, plons: d.plons, opKrijger: true, kant: k.kant });
+      this.ev.push({ t: 'werpt', id: k.id, soort: d.werp ? 'bijl' : 'vuurbal', vlucht, naar: { x: o.x, z: o.z } });
+    } else { this.raakKrijger(o, k.schade); this.ev.push({ t: 'slaat', id: k.id, krijger: o.id }); }
+  }
   stapKrijgers(dt) {
     const levend = this.krijgers.filter(k => !k.weg);
+    // aanvallers in de buurt van een huis, de hal of een wachthuis: de verdedigers komen naar buiten
+    for (const g of this.gebouwen) if (!g.weg && g.verdedigers.length) for (const k of levend) if (k.kant === 'aanval' && k.wacht <= 0 && Math.hypot(k.x - g.x, k.z - g.z) < 5.5) { this.roepVerdedigers(g); break; }
     for (const k of levend) {
       const d = KRIJGERS[k.soort];
       if (k.wacht > 0) { k.wacht -= dt; continue; }
+      if (k.klok > 0) k.klok -= dt;
+      // verdedigers: op de dichtstbijzijnde aanvaller af, anders terug naar huis
+      if (k.kant === 'verdediging') {
+        const o = this.vijandBij(k, 40);
+        if (!o) { const h = k.thuis, dx = h.x - k.x, dz = h.z - k.z, l = Math.hypot(dx, dz); if (l > h.straal + 0.6) this.loop(k, dx / l, dz / l, d.snel * 0.8, dt, levend); else k.actie = 'staat'; continue; }
+        const dx = o.x - k.x, dz = o.z - k.z, l = Math.hypot(dx, dz);
+        if (l > Math.max(0.42, d.bereik)) { this.loop(k, dx / l, dz / l, d.snel, dt, levend, o); continue; }
+        this.slaKrijger(k, o, d); continue;
+      }
+      // aanvallers: een verdediger vlakbij gaat voor (behalve als de raaf ze ergens heen stuurt)
+      if (!k.punt) {
+        const o = this.vijandBij(k, d.bereik > 1 ? d.bereik : 1.3);
+        if (o) { const l = Math.hypot(o.x - k.x, o.z - k.z); if (l > Math.max(0.42, d.bereik)) { this.loop(k, (o.x - k.x) / l, (o.z - k.z) / l, d.snel, dt, levend, o); continue; } this.slaKrijger(k, o, d); continue; }
+      }
       if (k.doel?.weg) k.doel = null;
       // naar een raafpunt lopen
       if (k.punt) {
@@ -359,8 +407,8 @@ export class Strijd {
         this.loop(k, dx / l, dz / l, d.snel, dt, levend); continue;
       }
       // aanvallen
-      k.kijk = Math.atan2(dx, dz); k.actie = 'slaat'; k.klok = (k.klok || 0) - dt;
-      if (k.klok <= 0) {
+      k.kijk = Math.atan2(dx, dz); k.actie = 'slaat';
+      if (!(k.klok > 0)) {
         k.klok = d.tussen;
         if (d.bereik > 1) {
           const vlucht = Math.max(0.25, afst / (d.werp ? 9 : 7));
@@ -370,16 +418,16 @@ export class Strijd {
       }
     }
   }
-  loop(k, rx, rz, snel, dt, levend) {
+  loop(k, rx, rz, snel, dt, levend, tegen = null) {
     // om gebouwen heen sturen en een beetje uit elkaar blijven
     let sx = rx, sz = rz;
     for (const g of this.gebouwen) {
-      if (g.weg || g === k.doel) continue;
+      if (g.weg || (g === k.doel && !tegen)) continue;
       const dx = k.x - g.x, dz = k.z - g.z, l = Math.hypot(dx, dz), m = g.straal + 0.2;
       if (l < m + 0.5 && l > 0.001) { const kracht = (m + 0.5 - l) / 0.5; sx += dx / l * kracht * 1.6; sz += dz / l * kracht * 1.6; }
     }
     for (const o of levend) {
-      if (o === k) continue; const dx = k.x - o.x, dz = k.z - o.z, l = Math.hypot(dx, dz);
+      if (o === k || o === tegen) continue; const dx = k.x - o.x, dz = k.z - o.z, l = Math.hypot(dx, dz);
       if (l < 0.32 && l > 0.0001) { sx += dx / l * (0.32 - l) * 4; sz += dz / l * (0.32 - l) * 4; }
     }
     const l = Math.hypot(sx, sz) || 1; sx /= l; sz /= l;
@@ -389,7 +437,7 @@ export class Strijd {
     }
     // vastgelopen? dan even een andere kant op
     const bewogen = Math.hypot(nx - k.x, nz - k.z); k.vast = bewogen < snel * dt * 0.2 ? (k.vast || 0) + dt : 0;
-    if (k.vast > 1.2) { k.doel = null; k.punt = null; k.vast = 0; }
+    if (k.vast > 1.2) { if (k.kant === 'aanval') { k.doel = null; k.punt = null; } k.vast = 0; }
     k.x = nx; k.z = nz; k.kijk = Math.atan2(sx, sz); k.actie = 'loopt';
   }
   stapVerdediging(dt) {
@@ -398,7 +446,7 @@ export class Strijd {
       g.wacht -= dt; if (g.wacht > 0) continue;
       const v = g.def; let best = null, bd = 1e9;
       for (const k of this.krijgers) {
-        if (k.weg || k.wacht > 0) continue;
+        if (k.weg || k.wacht > 0 || k.kant !== 'aanval') continue;
         const d = Math.hypot(k.x - g.x, k.z - g.z);
         if (d > v.bereik || d < (v.min || 0) || this.inMist(k.x, k.z)) continue;
         if (d < bd) { bd = d; best = k; }
@@ -427,11 +475,15 @@ export class Strijd {
         if (p.plons) { for (const g of this.gebouwen) if (!g.weg && Math.hypot(g.x - p.x, g.z - p.z) < p.plons + g.straal) this.raak(g, p.schade); }
         else this.raak(p.naar, p.schade);
         this.ev.push({ t: 'inslag', soort: p.soort, x: p.x, z: p.z, opGebouw: true });
+      } else if (p.opKrijger) {
+        if (p.plons) { for (const k of this.krijgers) if (!k.weg && k.kant !== p.kant && Math.hypot(k.x - p.doel.x, k.z - p.doel.z) < p.plons) this.raakKrijger(k, p.schade); }
+        else if (!p.doel.weg) this.raakKrijger(p.doel, p.schade);
+        this.ev.push({ t: 'inslag', soort: p.soort, x: p.doel.x, z: p.doel.z });
       } else if (p.soort === 'pijl') {
         if (!p.doel.weg) this.raakKrijger(p.doel, p.schade);
         this.ev.push({ t: 'inslag', soort: 'pijl', x: p.doel.x, z: p.doel.z });
       } else {
-        for (const k of this.krijgers) if (!k.weg && Math.hypot(k.x - p.x, k.z - p.z) < p.plons) this.raakKrijger(k, p.schade);
+        for (const k of this.krijgers) if (!k.weg && k.kant === 'aanval' && Math.hypot(k.x - p.x, k.z - p.z) < p.plons) this.raakKrijger(k, p.schade);
         this.ev.push({ t: 'inslag', soort: 'steen', x: p.x, z: p.z });
       }
     }

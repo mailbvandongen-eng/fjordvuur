@@ -1,5 +1,5 @@
 // Echte opnames (Freesound, Kenney), afgespeeld met Web Audio. Bronnen in README en in het Makers-scherm.
-const NAMEN = ['boog', 'pijl', 'pijlhout', 'katapult', 'inslag', 'plons', 'val', 'juich', 'klang', 'vuur', 'au1', 'au2', 'au3', 'hoorn', 'raaf', 'donder', 'hamer', 'instort', 'kreet', 'strijdkreet', 'bijl', 'heel', 'zwaard', 'mist', 'roei', 'munten', 'kraak', 'steen', 'doek', 'zee', 'winter'];
+const NAMEN = ['boog', 'pijl', 'pijlhout', 'katapult', 'inslag', 'plons', 'val', 'juich', 'klang', 'vuur', 'au1', 'au2', 'au3', 'hoorn', 'raaf', 'donder', 'hamer', 'instort', 'kreet', 'strijdkreet', 'bijl', 'heel', 'zwaard', 'mist', 'roei', 'munten', 'kraak', 'steen', 'doek', 'zee', 'winter', 'paniek', 'gil1', 'gil2', 'menigte', 'brand'];
 export class Geluid {
   constructor() { this.buf = {}; this.aan = localStorage.getItem('fjordvuur-geluid') !== 'uit'; this.ctx = null; this.sfeerBron = null; }
   start() {
@@ -15,6 +15,13 @@ export class Geluid {
     const g = this.ctx.createGain(); g.gain.value = volume; let laatste = g;
     if (x !== null && camX !== null && this.ctx.createStereoPanner) { const p = this.ctx.createStereoPanner(); p.pan.value = Math.max(-0.8, Math.min(0.8, (x - camX) / 500)); g.connect(p); laatste = p; }
     bron.connect(g); laatste.connect(this.uit); bron.start(); return bron;
+  }
+  // Een geluid dat blijft lopen (brand); volume 0 = stil
+  lus(naam, volume) {
+    if (!this.ctx) return; const b = this.buf[naam]; if (!b) return;
+    const l = (this.lopend ||= {}); let s = l[naam];
+    if (!s) { if (volume <= 0) return; const bron = this.ctx.createBufferSource(); bron.buffer = b; bron.loop = true; const g = this.ctx.createGain(); g.gain.value = 0; bron.connect(g); g.connect(this.uit); bron.start(); s = l[naam] = { bron, g }; }
+    s.g.gain.setTargetAtTime(volume, this.ctx.currentTime, 0.4);
   }
   // Sfeer: zee en meeuwen in de zomer, wind in de winter. Zacht in elkaar overvloeien.
   sfeer(winter = this.winter || false) {

@@ -235,5 +235,45 @@
   "bron": "Kenney Impact Sounds",
   "bestand": "impactMining_000.ogg",
   "license": "CC0"
+ },
+ "paniek": {
+  "id": 675052,
+  "name": "S41-32 Medium distance panic crowd screams as it escapes danger; interior.wav",
+  "username": "craigsmith",
+  "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+  "url": "https://freesound.org/people/craigsmith/sounds/675052/",
+  "duration": 15.3667
+ },
+ "gil1": {
+  "id": 479895,
+  "name": "R28-46-Women Screaming.wav",
+  "username": "craigsmith",
+  "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+  "url": "https://freesound.org/people/craigsmith/sounds/479895/",
+  "duration": 6.77735
+ },
+ "gil2": {
+  "id": 675049,
+  "name": "S11-11 A few young women scream.wav",
+  "username": "craigsmith",
+  "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+  "url": "https://freesound.org/people/craigsmith/sounds/675049/",
+  "duration": 4.50435
+ },
+ "menigte": {
+  "id": 491405,
+  "name": "Crowd in panic",
+  "username": "IENBA",
+  "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+  "url": "https://freesound.org/people/IENBA/sounds/491405/",
+  "duration": 38.9562
+ },
+ "brand": {
+  "id": 871765,
+  "name": "house on fire",
+  "username": "skowix",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "url": "https://freesound.org/people/skowix/sounds/871765/",
+  "duration": 41.0
  }
 }

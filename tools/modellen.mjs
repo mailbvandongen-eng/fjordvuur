@@ -55,7 +55,7 @@ for (const [map, lijst] of Object.entries(HEXLIJST)) for (const naam of lijst) {
 }
 // kleurenkaart: python3 -I tools/atlas.py (gras groener)
 // Munten en kist (KayKit Dungeon), langschip (Quaternius), raaf (Google Data Arts)
-for (const [bron, naam] of [[`${DUN}/coin_stack_large.gltf.glb`, 'munten'], [`${DUN}/chest_gold.glb`, 'kist'], [`${DL}/vikingboat.glb`, 'langschip'], [`${DL}/raaf_p4puYPVor6.glb`, 'raaf']]) {
+for (const [bron, naam] of [[`${DUN}/coin_stack_large.gltf.glb`, 'munten'], [`${DUN}/chest_gold.glb`, 'kist'], [`${DL}/vikingboat.glb`, 'langschip'], [`${DL}/raaf_p4puYPVor6.glb`, 'raaf'], [`${DL}/helm_apPuLbVJ4N5.glb`, 'helm']]) {
   const doc = await io.read(bron); await doc.transform(dedup(), prune()); await io.write(UIT + naam + '.glb', doc);
 }
 let tot = 0; for (const f of fs.readdirSync(UIT)) { const s = fs.statSync(UIT + f).size; tot += s; }

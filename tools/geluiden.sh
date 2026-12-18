@@ -42,3 +42,10 @@ knip $KN/rpg-audio/Audio/cloth1.ogg doek 0.6
 lus $FS/meeuwen.mp3 zee 40 46 -22
 lus $FS/winter.mp3 winter 20 40 -24
 ls -la $UIT | awk '{print $5, $9}'
+# 1.4.0: paniek en brand (bron: /tmp/fjord-dl/fs2)
+FS2=/tmp/fjord-dl/fs2
+knip $FS2/paniek.mp3 paniek 5
+knip $FS2/gil1.mp3 gil1 2.5
+knip $FS2/gil2.mp3 gil2 2.5
+knip $FS2/menigte.mp3 menigte 6 4
+lus $FS2/brand.mp3 brand 5 12 -20

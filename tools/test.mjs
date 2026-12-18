@@ -87,11 +87,11 @@ ok(sterker.every((v, i) => i === 0 || v >= sterker[i - 1]), 'jarls worden steeds
   ok(st.schepen.length === 2 && st.schepen[0].aantal === krijgersInSchip(sp, 'berserker'), 'vloot klaar');
   ok(st.land(0, 0, 40) && !st.land(0, 0, 40), 'een schip landt maar één keer');
   for (let i = 0; i < 30; i++) st.stap(0.1);
-  ok(st.krijgers.length === st.schepen[0].aantal, 'krijgers aan land');
+  ok(st.krijgers.filter(k => k.kant === 'aanval').length === st.schepen[0].aantal, 'krijgers aan land');
   for (const k of st.krijgers) ok(opLand(d.vorm, k.x, k.z), 'krijgers staan op land');
   // raaf: krijgers gaan naar het gebouw
   const doel = st.gebouwen.find(g => !g.hoofd); st.stuurRaaf(doel.x, doel.z);
-  ok(st.krijgers.every(k => k.doel === doel), 'raaf stuurt naar gebouw');
+  ok(st.krijgers.filter(k => k.kant === 'aanval').every(k => k.doel === doel), 'raaf stuurt naar gebouw');
   // bliksem kost gunst en doet schade
   const g0 = st.gunst, hp0 = doel.hp; ok(st.kracht('bliksem', doel.x, doel.z) && st.gunst === g0 - 3 && doel.hp < hp0, 'bliksem');
   ok(st.krachtPrijs.bliksem === 4, 'bliksem wordt duurder');

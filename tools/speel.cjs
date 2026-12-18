@@ -60,7 +60,10 @@ const ok = (v, wat) => { if (!v) { console.log('FOUT:', wat); process.exitCode =
   // bliksem op de dichtstbijzijnde toren
   const toren = s.strijd.gebouwen.find(g => g.type === 'toren') || s.strijd.gebouwen[0];
   await p.click('.kracht[data-k="bliksem"]'); await tik(toren.x, toren.z); await p.waitForTimeout(250); await foto('12-bliksem');
-  await p.waitForTimeout(6000); await foto('13-strijd');
+  await p.waitForTimeout(2500); await foto('13a-strijd');
+  await p.evaluate(() => window.fjord.w.zetKijk(0, 1.5, 11, true)); await p.waitForTimeout(1500); await foto('13b-dichtbij');
+  await p.waitForTimeout(2500); await foto('13-strijd');
+  s = await staat(); ok(s.strijd.verdedigers > 0, 'verdedigers kwamen naar buiten: ' + s.strijd.verdedigers);
   await p.waitForFunction(() => window.fjord.staat.strijd?.uitslag, null, { timeout: 150000 }).catch(() => {});
   await p.waitForTimeout(3200); await foto('14-uitslag');
   s = await staat(); ok(s.strijd?.uitslag, 'uitslag: ' + JSON.stringify(s.strijd?.uitslag));

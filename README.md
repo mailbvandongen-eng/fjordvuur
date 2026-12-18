@@ -57,6 +57,8 @@ Alles komt in `/tmp/fjord-dl`:
 | Eilandtegels, gebouwen (blauw en rood), bomen, rotsen, wolken, spullen | [KayKit Medieval Hexagon Pack 1.0](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0) | Kay Lousberg | CC0 (gras in de kleurenkaart groener gemaakt) |
 | Munten, kist | [KayKit Dungeon Remastered 1.0](https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0) | Kay Lousberg | CC0 |
 | Langschip | [Viking Boat](https://poly.pizza/m/J7SCPiNoSy) | Quaternius | CC0 |
+| Vikinghelm | [Viking Helmet](https://poly.pizza/m/apPuLbVJ4N5) | Michael Fuchs | CC BY 3.0 |
+| Vlam, vuurgloed, rook | [Kenney Particle Pack](https://kenney.nl/assets/particle-pack) | Kenney | CC0 |
 | Raaf (met vleugelslag) | [Flying Raven](https://poly.pizza/m/p4puYPVor6) | Google Data Arts | CC BY 3.0 |
 | Geluiden | Freesound, zie `assets/geluid/bronnen.json` (per geluid id, maker, licentie) | o.a. ReflektWave, SoundsLikeYukon, Kinoton, aidansamuel, craigsmith, klavo1985 (CC0); cetsoundcrew, Artninja, Hybrid_V, qubodup, juskiddink (CC BY) | CC0 / CC BY |
 | Klik-, munt- en kraakgeluiden | Kenney RPG Audio, Impact Sounds | Kenney | CC0 |

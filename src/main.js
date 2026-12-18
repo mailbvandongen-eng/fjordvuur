@@ -19,7 +19,7 @@ const OPSLAG = 'fjordvuur-spel';
 const geluid = new Geluid();
 const w = new Wereld($('spel'));
 window.fjord = { w, scherm: (x, z, y = 0) => w.naarScherm(x, y, z), tekenwerk: () => ({ ...w.renderer.info.render }) }; // voor de tests
-Object.defineProperty(window.fjord, 'staat', { get: () => ({ modus, spel, strijd: strijd && { uitslag: strijd.st.uitslag, levend: strijd.st.krijgers.filter(k => !k.weg).length, gevallen: strijd.st.gevallen, gunst: strijd.st.gunst, stranden: strijd.st.stranden.map(h => ({ x: h.x, z: h.z })), gebouwen: strijd.st.gebouwen.map(g => ({ type: g.type, x: g.x, z: g.z, weg: g.weg })) }, dorp: thuis?.dorp?.map(d => ({ taak: d.taak?.soort, fase: d.taak?.fase, draagt: !!d.last, x: +d.f.groep.position.x.toFixed(1), z: +d.f.groep.position.z.toFixed(1), pad: d.pad.length })) }) });
+Object.defineProperty(window.fjord, 'staat', { get: () => ({ modus, spel, strijd: strijd && { uitslag: strijd.st.uitslag, levend: strijd.st.krijgers.filter(k => !k.weg && k.kant === 'aanval').length, verdedigers: strijd.st.krijgers.filter(k => k.kant === 'verdediging').length, burgers: strijd.sb.burgers.map(b => ({ v: b.vlucht, weg: !!b.weg, x: +b.f.groep.position.x.toFixed(1), z: +b.f.groep.position.z.toFixed(1), d: b.doel && [+b.doel.x.toFixed(1), +b.doel.z.toFixed(1)] })), gevallen: strijd.st.gevallen, gunst: strijd.st.gunst, stranden: strijd.st.stranden.map(h => ({ x: h.x, z: h.z })), gebouwen: strijd.st.gebouwen.map(g => ({ type: g.type, x: g.x, z: g.z, weg: g.weg })) }, dorp: thuis?.dorp?.map(d => ({ taak: d.taak?.soort, fase: d.taak?.fase, draagt: !!d.last, x: +d.f.groep.position.x.toFixed(1), z: +d.f.groep.position.z.toFixed(1), pad: d.pad.length })) }) });
 
 // ---------- iconen (Lucide, ISC) ----------
 const IC = {
@@ -72,6 +72,7 @@ addEventListener('pagehide', bewaar); document.addEventListener('visibilitychang
 let modus = null; // 'thuis' | 'kaart' | 'strijd'
 const toon = (id, aan) => $(id).classList.toggle('verborgen', !aan);
 function knoppenVoor(m) {
+  if (m !== 'strijd') geluid.lus('brand', 0);
   toon('boven', m === 'thuis' || m === 'kaart'); toon('thuisKnoppen', m === 'thuis'); toon('kaartKnoppen', m === 'kaart');
   toon('levelPil', m === 'thuis' || m === 'kaart'); toon('strijdBoven', m === 'strijd'); toon('schepenBalk', m === 'strijd'); toon('krachten', m === 'strijd');
   sluitBlad();
@@ -681,8 +682,10 @@ const MAKERS = `<h2>Makers</h2>
 <p><b>Eilandtegels, gebouwen, bomen en wolken:</b> KayKit Medieval Hexagon Pack van Kay Lousberg (CC0). Gras iets groener gemaakt.</p>
 <p><b>Munten:</b> KayKit Dungeon Remastered van Kay Lousberg (CC0).</p>
 <p><b>Langschip:</b> Viking Boat van Quaternius (CC0), via Poly Pizza.</p>
+<p><b>Vikinghelm:</b> Viking Helmet van Michael Fuchs (CC BY 3.0), via Poly Pizza.</p>
+<p><b>Vuur en rook:</b> Kenney Particle Pack (CC0).</p>
 <p><b>Raaf:</b> Flying Raven van Google Data Arts (CC BY 3.0), via Poly Pizza.</p>
-<p><b>Geluid:</b> Freesound (CC0): Ali_6868, JoeDinesSound, Atrius1, magnuswaker, mglennsound, StevenMyat_, MrFossy, klavo1985, ReflektWave (zee en meeuwen), SoundsLikeYukon (raaf), Kinoton (donder), aidansamuel (hamer), craigsmith (instorten), WelvynZPorterSamples (strijdkreet), ldezem (bijl), Qvantor (heling), lastraindrop (winterwind), JohnBuhr (zwaard), helhel (mist). Freesound (CC BY): cetsoundcrew (katapult), Artninja (inslag), Hybrid_V (schild), qubodup (strijdgeroep), juskiddink (roeien). Kenney RPG Audio en Impact Sounds (CC0).</p>
+<p><b>Geluid:</b> Freesound (CC0): Ali_6868, JoeDinesSound, Atrius1, magnuswaker, mglennsound, StevenMyat_, MrFossy, klavo1985, ReflektWave (zee en meeuwen), SoundsLikeYukon (raaf), Kinoton (donder), aidansamuel (hamer), craigsmith (instorten), WelvynZPorterSamples (strijdkreet), ldezem (bijl), Qvantor (heling), lastraindrop (winterwind), JohnBuhr (zwaard), helhel (mist). craigsmith en IENBA (gillen en paniek, CC0). Freesound (CC BY): skowix (brand), cetsoundcrew (katapult), Artninja (inslag), Hybrid_V (schild), qubodup (strijdgeroep), juskiddink (roeien). Kenney RPG Audio en Impact Sounds (CC0).</p>
 <p><b>Iconen:</b> Lucide (ISC).</p>
 <p><b>Techniek:</b> three.js (MIT), meshoptimizer (MIT).</p>`;
 

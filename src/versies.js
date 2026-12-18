@@ -1,6 +1,17 @@
 // Eén vaste plek voor het versienummer. Bovenaan de nieuwste. Korte uitleg in gewone taal.
 export const VERSIES = [
   {
+    versie: '1.4.0', datum: '19 december 2026',
+    tekst: [
+      'Echte Vikingen: geen berenmuts meer maar een helm met hoorns.',
+      'Betere verhoudingen: huizen en hallen zijn groot, krijgers klein.',
+      'Weerstand: als je landt komen mannen uit de hal, de huizen en het wachthuis om te verdedigen. Ze vechten terug.',
+      'Geraakte gebouwen vliegen in brand en branden harder naarmate ze zwakker worden. Na het instorten smeult het nog lang.',
+      'Vrouwen en kinderen vluchten gillend naar de andere kant van het eiland. Ze worden niet geraakt.',
+      'Gerepareerd op de iPhone: gekleurde ruis in de rook en een lege balk onderin het scherm.',
+    ],
+  },
+  {
     versie: '1.3.0', datum: '19 december 2026',
     tekst: [
       'Bos en steengroeve horen bij het eiland. Je bouwt ze niet meer: er komen er vanzelf meer bij als je mede-hal groeit.',

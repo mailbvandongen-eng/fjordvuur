@@ -12,7 +12,7 @@ const MODELLEN = [
   'hills_A_trees', 'hills_B_trees', 'mountain_A_grass_trees', 'mountain_B_grass', 'cloud_big', 'cloud_small',
   'tent', 'weaponrack', 'resource_lumber', 'resource_stone', 'barrel', 'crate_A_big', 'crate_long_A', 'sack', 'flag_blue', 'flag_red', 'target', 'wheelbarrow',
   'projectile_catapult', 'fence_wood_straight', 'destroyed', 'scaffolding', 'dirt', 'grain',
-  'munten', 'kist', 'langschip', 'raaf',
+  'munten', 'kist', 'langschip', 'raaf', 'helm',
 ];
 for (const kl of ['blue', 'red']) for (const g of ['tavern', 'lumbermill', 'mine', 'market', 'blacksmith', 'tower_A', 'tower_catapult', 'barracks', 'home_A', 'home_B', 'well', 'church', 'windmill']) MODELLEN.push(`${g}_${kl}`);
 
@@ -38,15 +38,20 @@ export function metSneeuw(mat, { zonderWater = false } = {}) {
 }
 
 // Zachte rondjes voor stof, rook, vuur en vonken
+// Zelf uitgerekend (geen canvas): op de iPhone gaf een canvas-textuur gekleurde ruis in de rook.
 function rondjeTex() {
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.45, 'rgba(255,255,255,0.7)'); r.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = r; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); return t;
+  const N = 64, d = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const r = Math.hypot(x + 0.5 - N / 2, y + 0.5 - N / 2) / (N / 2), i = (y * N + x) * 4;
+    const a = r >= 1 ? 0 : r < 0.45 ? 1 - r / 0.45 * 0.3 : 0.7 * (1 - (r - 0.45) / 0.55);
+    d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = Math.round(Math.max(0, a) * 255);
+  }
+  const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 export class Deeltjes {
-  constructor(scene, camera, max, additief) {
+  constructor(scene, camera, max, additief, tex = null) {
     this.camera = camera; this.max = max; this.d = [];
-    this.mat = new THREE.MeshBasicMaterial({ map: rondjeTex(), transparent: true, depthWrite: false, blending: additief ? THREE.AdditiveBlending : THREE.NormalBlending, fog: false });
+    this.mat = new THREE.MeshBasicMaterial({ map: tex || rondjeTex(), transparent: true, depthWrite: false, blending: additief ? THREE.AdditiveBlending : THREE.NormalBlending, fog: false });
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), this.mat, max); this.mesh.frustumCulled = false; this.mesh.count = 0;
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     this.mesh.renderOrder = additief ? 6 : 5; scene.add(this.mesh); this.m4 = new THREE.Matrix4(); this.kl = new THREE.Color(); this.v = new THREE.Vector3(); this.s = new THREE.Vector3();
@@ -61,7 +66,7 @@ export class Deeltjes {
     }
     for (const p of this.d) {
       const f = p.t / p.duur, s = p.maat * (1 + p.groei * f) * (p.krimp ? 1 - f : 1) * (p.vervaag ? Math.min(1, (1 - f) * 2.2) : 1) * Math.min(1, p.t * 12);
-      this.m4.compose(this.v.set(p.x, p.y, p.z), q, this.s.set(s, s, s)); this.mesh.setMatrixAt(n, this.m4);
+      this.m4.compose(this.v.set(p.x, p.y, p.z), q, this.s.set(s * (p.breed || 1), s * (p.hoog || 1), s)); this.mesh.setMatrixAt(n, this.m4);
       this.kl.setRGB(p.r, p.g, p.b); if (p.helder) this.kl.multiplyScalar(1 - f * 0.7); this.mesh.setColorAt(n, this.kl); n++;
     }
     this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true;
@@ -137,12 +142,14 @@ export class Wereld {
     this.groep = new THREE.Group(); this.scene.add(this.groep);
     this.mod = {}; this.mixers = new Set(); this.elkeFrame = new Set();
     this.klok = new THREE.Clock(); this.tijd = 0;
-    this.maat(); addEventListener('resize', () => this.maat());
+    this.maat(); addEventListener('resize', () => this.maat()); window.visualViewport?.addEventListener('resize', () => this.maat());
+    if (window.ResizeObserver) new ResizeObserver(() => this.maat()).observe(houder);
+    addEventListener('orientationchange', () => setTimeout(() => this.maat(), 300));
     this.bediening();
     r.setAnimationLoop(() => this.frame());
   }
   maat() {
-    const b = innerWidth, h = innerHeight; this.b = b; this.h = h;
+    const b = this.houder.clientWidth || innerWidth, h = this.houder.clientHeight || innerHeight; this.b = b; this.h = h;
     this.renderer.setSize(b, h); this.camera.aspect = b / h;
     // staand scherm: iets verder weg zodat het eiland past
     this.camera.fov = b < h ? 46 : 36; this.camera.updateProjectionMatrix();
@@ -213,6 +220,12 @@ export class Wereld {
       this.mod[naam] = g; voortgang?.(++klaar / MODELLEN.length);
     }));
     this.clips = Object.fromEntries(this.mod.bewegingen.animations.map(a => [a.name, a]));
+    // echte vlam- en rookplaatjes (Kenney Particle Pack, CC0)
+    const tl = new THREE.TextureLoader(), tex = async (n) => { const t = await tl.loadAsync(`./assets/beeld/${n}.png`); t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const [vlam, vuur, rook] = await Promise.all(['vlam', 'vuur', 'rook'].map(tex));
+    this.vlam = new Deeltjes(this.scene, this.camera, 600, true, vlam);
+    this.vuurgloed = new Deeltjes(this.scene, this.camera, 200, true, vuur);
+    this.rook = new Deeltjes(this.scene, this.camera, 300, false, rook);
   }
   kloon(naam) { const o = this.mod[naam].scene.clone(); return o; }
 
@@ -289,7 +302,7 @@ export class Wereld {
     this.zeeMat.uniforms.uTijd.value = this.tijd;
     for (const m of this.mixers) m.update(dt);
     for (const f of this.elkeFrame) f(dt, this.tijd);
-    this.stof.stap(dt); this.gloed.stap(dt);
+    this.stof.stap(dt); this.gloed.stap(dt); this.vlam?.stap(dt); this.vuurgloed?.stap(dt); this.rook?.stap(dt);
     this.plaatsCamera();
     this.renderer.render(this.scene, this.camera);
   }
@@ -302,7 +315,7 @@ export class Wereld {
   }
   leeg() {
     for (const c of [...this.groep.children]) { this.groep.remove(c); }
-    this.mixers.clear(); this.elkeFrame.clear(); this.stof.leeg(); this.gloed.leeg();
+    this.mixers.clear(); this.elkeFrame.clear(); this.stof.leeg(); this.gloed.leeg(); this.vlam?.leeg(); this.vuurgloed?.leeg(); this.rook?.leeg();
   }
 
   // ---------- plaatjes van echte modellen (voor knoppen) ----------

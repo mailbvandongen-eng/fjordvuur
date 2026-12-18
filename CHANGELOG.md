@@ -1,5 +1,14 @@
 # Fjordvuur — wijzigingen
 
+## 1.4.0 — 19 december 2026
+- Vikinghelm (Michael Fuchs, CC BY) in plaats van de berenmuts; völva zonder tovenaarshoed.
+- Verhoudingen: gebouwen 1,3–1,6× groter (huis ~3× een krijger), krijgers 0,44 → 0,26.
+- Verdedigers (`VERDEDIGERS` in data.js): komen uit hal, huizen en wachthuis zodra aanvallers binnen 5,5 komen of het gebouw geraakt wordt; man-tegen-man gevecht in `Strijd`. Torens, stenen, heling en mist werken alleen voor/tegen aanvallers. Balans opnieuw (torens 0,38·s).
+- Vuur op geraakte gebouwen met Kenney-vlammen en rook, brandgeluid als lus; burgers (vrouwen, kinderen) die gillend naar de verste kust vluchten.
+- iPhone: deeltjestextuur zonder canvas (kleurruis), canvas volgt de echte schermmaat (lege balk onderin).
+- Waarom: Bob 19-12: berenmuts, verhoudingen zoek, geen weerstand, niks in de fik, geen vluchtende burgers.
+- Getest: tools/test.mjs (926), tools/speel.cjs en tools/winter.cjs, close-ups van helm, verhoudingen en vuur.
+
 ## 1.3.0 — 19 december 2026
 - Bob: "Steengroeve en hout zijn resources, niet iets dat je kunt bouwen." Bos (`zagerij`, model `trees_A_large`) en steengroeve (`groeve`, model `mountain_B_grass` op 0,55) zijn nu natuur (`natuur: true` in `src/data.js`): niet in het bouwmenu (`BOUWBAAR`), `magBouwen` geeft `'natuur'`, geen teamkleur. Interne namen blijven voor oude spellen.
 - Natuur komt vanzelf: `natuurAanvullen` (src/regels.js) vult bij openen en na een grotere mede-hal aan tot `AANTAL` (vrije binnentegels, liefst aan de rand, vast zaad).

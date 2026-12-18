@@ -21,20 +21,20 @@ export const sleutel = (q, r) => q + ',' + r;
 // Gebouwen. hp en schade groeien per niveau met GROEI.
 export const GROEI = 1.32;
 export const GEBOUWEN = {
-  hal:      { naam: 'Mede-hal', model: 'tavern', bewaart: ['hout', 'steen', 'zilver'], hp: 4100, straal: 0.95, schaal: 1.45, verdediging: { bereik: 5, schade: 16, tussen: 0.7, soort: 'pijl' }, kosten: { hout: 300, steen: 200, zilver: 250 } },
+  hal:      { naam: 'Mede-hal', model: 'tavern', bewaart: ['hout', 'steen', 'zilver'], hp: 4100, straal: 1.05, schaal: 1.75, verdediging: { bereik: 5, schade: 16, tussen: 0.7, soort: 'pijl' }, kosten: { hout: 300, steen: 200, zilver: 250 } },
   // Bos en steengroeve zijn natuur (Bob 19-12-2026): ze liggen op het eiland, je bouwt ze niet. Verbeteren = meer werklui.
   // Interne namen 'zagerij' en 'groeve' blijven, zodat opgeslagen spellen gewoon doorlopen.
   zagerij:  { naam: 'Bos', model: 'trees_A_large', natuur: true, hp: 760, straal: 0.8, schaal: 1.0, maakt: 'hout', kosten: { hout: 60, steen: 40 } },
   groeve:   { naam: 'Steengroeve', model: 'mountain_B_grass', natuur: true, hp: 840, straal: 0.85, schaal: 0.55, maakt: 'steen', kosten: { hout: 90, steen: 20 } },
-  markt:    { naam: 'Markt', model: 'market', hp: 840, straal: 0.85, schaal: 0.95, maakt: 'zilver', kosten: { hout: 120, steen: 80 } },
-  huis:     { naam: 'Woonhuis', model: 'home_A', bewaart: ['hout', 'steen'], hp: 600, straal: 0.6, schaal: 1.25, kosten: { hout: 100, steen: 50 } },
-  smidse:   { naam: 'Smidse', model: 'blacksmith', hp: 900, straal: 0.75, schaal: 1.05, kosten: { hout: 160, steen: 160 } },
-  bron:     { naam: 'Mímirs bron', model: 'well', hp: 700, straal: 0.55, schaal: 1.5, kosten: { hout: 80, steen: 140, zilver: 60 } },
-  toren:    { naam: 'Uitkijktoren', model: 'tower_A', hp: 960, straal: 0.55, schaal: 1.0, verdediging: { bereik: 6.5, schade: 22, tussen: 1.0, soort: 'pijl' }, kosten: { hout: 140, steen: 90 } },
-  werp:     { naam: 'Werptoren', model: 'tower_catapult', hp: 1120, straal: 0.6, schaal: 1.05, verdediging: { bereik: 8.5, min: 2.4, schade: 55, tussen: 3.2, plons: 1.35, soort: 'steen' }, kosten: { hout: 180, steen: 220 } },
-  wacht:    { naam: 'Wachthuis', model: 'barracks', hp: 2000, straal: 0.95, schaal: 0.92, verdediging: { bereik: 4.2, schade: 9, tussen: 0.45, soort: 'pijl' }, kosten: { hout: 260, steen: 300 } },
-  klooster: { naam: 'Klooster', model: 'church', bewaart: ['hout', 'steen', 'zilver'], hp: 1200, straal: 0.7, schaal: 1.25, alleenVijand: true },
-  molen:    { naam: 'Molen', model: 'windmill', hp: 640, straal: 0.7, schaal: 1.1, alleenVijand: true },
+  markt:    { naam: 'Markt', model: 'market', hp: 840, straal: 0.85, schaal: 1.0, maakt: 'zilver', kosten: { hout: 120, steen: 80 } },
+  huis:     { naam: 'Woonhuis', model: 'home_A', bewaart: ['hout', 'steen'], hp: 600, straal: 0.8, schaal: 2.0, kosten: { hout: 100, steen: 50 } },
+  smidse:   { naam: 'Smidse', model: 'blacksmith', hp: 900, straal: 0.85, schaal: 1.4, kosten: { hout: 160, steen: 160 } },
+  bron:     { naam: 'Mímirs bron', model: 'well', hp: 700, straal: 0.75, schaal: 2.2, kosten: { hout: 80, steen: 140, zilver: 60 } },
+  toren:    { naam: 'Uitkijktoren', model: 'tower_A', hp: 960, straal: 0.75, schaal: 1.45, verdediging: { bereik: 6.5, schade: 22, tussen: 1.0, soort: 'pijl' }, kosten: { hout: 140, steen: 90 } },
+  werp:     { naam: 'Werptoren', model: 'tower_catapult', hp: 1120, straal: 0.8, schaal: 1.35, verdediging: { bereik: 8.5, min: 2.4, schade: 55, tussen: 3.2, plons: 1.35, soort: 'steen' }, kosten: { hout: 180, steen: 220 } },
+  wacht:    { naam: 'Wachthuis', model: 'barracks', hp: 2000, straal: 0.9, schaal: 1.2, verdediging: { bereik: 4.2, schade: 9, tussen: 0.45, soort: 'pijl' }, kosten: { hout: 260, steen: 300 } },
+  klooster: { naam: 'Klooster', model: 'church', bewaart: ['hout', 'steen', 'zilver'], hp: 1200, straal: 0.85, schaal: 1.6, alleenVijand: true },
+  molen:    { naam: 'Molen', model: 'windmill', hp: 640, straal: 0.85, schaal: 1.5, alleenVijand: true },
 };
 // Hoeveel van elk gebouw mag er staan, per niveau van de mede-hal (index 1..5).
 // Voor bos en steengroeve: hoeveel plekken er op het eiland vrijkomen (vanzelf, zie natuurAanvullen).
@@ -66,8 +66,8 @@ export const OPSLAG_MIN = 45;
 
 // Krijgers. plek = hoeveel ruimte in een schip.
 export const KRIJGERS = {
-  berserker:   { naam: 'Berserker', model: 'barbarian', hp: 240, schade: 26, tussen: 1.0, bereik: 0.35, snel: 1.65, plek: 1, wapens: ['1H_Axe', '1H_Axe_Offhand'], slag: '1H_Melee_Attack_Chop', vanaf: 1 },
-  schildmaagd: { naam: 'Schildmaagd', model: 'rogue', hp: 680, schade: 13, tussen: 0.9, bereik: 0.35, snel: 1.15, plek: 2, voorkeur: 'verdediging', extra: ['shield_round_color', 'axe_1handed'], slag: '1H_Melee_Attack_Chop', vanaf: 1 },
+  berserker:   { naam: 'Berserker', model: 'barbarian', hp: 240, schade: 26, tussen: 1.0, bereik: 0.35, snel: 1.65, plek: 1, wapens: ['1H_Axe', '1H_Axe_Offhand'], helm: true, slag: '1H_Melee_Attack_Chop', vanaf: 1 },
+  schildmaagd: { naam: 'Schildmaagd', model: 'rogue', hp: 680, schade: 13, tussen: 0.9, bereik: 0.35, snel: 1.15, plek: 2, voorkeur: 'verdediging', helm: true, extra: ['shield_round_color', 'axe_1handed'], slag: '1H_Melee_Attack_Chop', vanaf: 1 },
   bijlwerper:  { naam: 'Bijlwerper', model: 'rogue_hooded', hp: 150, schade: 20, tussen: 1.25, bereik: 4.2, snel: 1.35, plek: 1, extra: ['axe_1handed'], slag: 'Throw', werp: true, vanaf: 2 },
   volva:       { naam: 'Völva', model: 'mage', hp: 190, schade: 30, tussen: 1.7, bereik: 3.4, plons: 1.25, snel: 1.1, plek: 2, wapens: ['2H_Staff'], slag: 'Spellcast_Shoot', vanaf: 3 },
 };
@@ -133,3 +133,11 @@ export const LEVELS = [
   { naam: 'Ketil en Asta', doel: 'Versla Jarl Ketil en Jarl Asta', beeld: 'r_hal', tel: s => [verslagen(s, ['j6', 'j7']), 2], beloning: { zilver: 1500 } },
   { naam: 'Koning van het noorden', doel: 'Versla Jarl Brand en Jarl Ulfhild', beeld: 'r_hal', tel: s => [verslagen(s, ['j8', 'j9']), 2], beloning: { zilver: 3000 } },
 ];
+
+// Verdedigers die uit een gebouw komen als er aanvallers in de buurt zijn. n = niveau van de hal van dat eiland.
+const rij = (soort, aantal) => Array.from({ length: Math.max(0, aantal) }, () => soort);
+export const VERDEDIGERS = {
+  hal: (n) => [...rij('berserker', 1 + Math.ceil(n / 2)), ...rij('schildmaagd', Math.floor(n / 3))],
+  huis: () => ['berserker'],
+  wacht: (n) => ['schildmaagd', ...rij('berserker', 1 + Math.floor(n / 4))],
+};
