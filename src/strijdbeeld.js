@@ -2,7 +2,7 @@
 import { THREE, SkeletonUtils } from './wereld.js';
 import { KRIJGERS } from './data.js';
 
-const SCHAAL_K = 0.38;
+const SCHAAL_K = 0.44;
 const KAAP = { blue: 0x2f6fd6, red: 0xc8392f };
 
 // ---------- krijgers ----------

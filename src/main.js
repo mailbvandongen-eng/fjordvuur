@@ -130,7 +130,7 @@ function naarThuis() {
   w.zetKust([...thuisVorm.land.values()], { x: -40, z: -40, b: 80 });
   w.kijk.min = 9; w.kijk.max = 36; w.kijk.grens = 9; w.kijk.mx = 0; w.kijk.mz = 2;
   w.zetKijk(0, 2, innerWidth < innerHeight ? 30 : 24, true);
-  zetSchepenThuis();
+  zetSchepenThuis(); zetDorpelingen();
   w.elkeFrame.add(stapThuis);
   w.tik = tikThuis;
   $('naarZee').querySelector('img').src = BEELD.schip; $('verdedig').querySelector('img').src = BEELD.vijandSchip;
@@ -148,8 +148,51 @@ function zetSchepenThuis() {
   });
 }
 let hamerKlok = 0;
+// ---------- dorpelingen: Vikingen die rondlopen en bij de gebouwen werken ----------
+const DORP_SOORTEN = ['berserker', 'schildmaagd', 'bijlwerper', 'berserker', 'volva', 'schildmaagd'];
+const WERK = { zagerij: '1H_Melee_Attack_Chop', groeve: '1H_Melee_Attack_Chop', smidse: 'Interact', markt: 'Interact', bron: 'Spellcast_Raise', hal: 'Cheer', huis: 'Interact', toren: 'Idle' };
+function vrijeHex(q, r) {
+  const t = thuisVorm.land.get(sleutel(q, r)); if (!t || t.kust) return false;
+  return !spel.gebouwen.some(g => g.q === q && g.r === r) && !thuis.beeld.heeftNatuur(q, r);
+}
+function zetDorpelingen() {
+  for (const d of thuis.dorp || []) { w.groep.remove(d.f.groep); w.mixers.delete(d.f.mixer); }
+  thuis.dorp = [];
+  const n = Math.min(14, 3 + aantalVan(spel, 'huis') * 2);
+  const vrij = [...thuisVorm.land.values()].filter(h => vrijeHex(h.q, h.r));
+  for (let i = 0; i < n && vrij.length; i++) {
+    const h = vrij[(i * 7 + 3) % vrij.length], soort = DORP_SOORTEN[i % DORP_SOORTEN.length];
+    const f = maakKrijger(w, soort, 'blue'); f.groep.scale.setScalar(1.05);
+    f.groep.position.set(h.x + (Math.random() - 0.5), 0, h.z + (Math.random() - 0.5)); w.groep.add(f.groep); w.mixers.add(f.mixer); speel(w, f, 'Idle');
+    thuis.dorp.push({ f, hex: { q: h.q, r: h.r }, doel: null, wacht: Math.random() * 3, werk: 0 });
+  }
+}
+function stapDorp(dt) {
+  const RICHT = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+  for (const d of thuis.dorp || []) {
+    const p = d.f.groep.position;
+    if (d.wacht > 0) { d.wacht -= dt; if (d.wacht <= 0) speel(w, d.f, 'Idle'); continue; }
+    if (!d.doel) {
+      // naast een gebouw? dan eerst even werken
+      const buur = RICHT.map(([a, b]) => spel.gebouwen.find(g => g.q === d.hex.q + a && g.r === d.hex.r + b && g.bouwTot <= Date.now())).find(Boolean);
+      if (buur && Math.random() < 0.45 && WERK[buur.type]) {
+        const { x, z } = hexNaarXZ(buur.q, buur.r); d.f.groep.rotation.y = Math.atan2(x - p.x, z - p.z);
+        speel(w, d.f, WERK[buur.type]); d.wacht = 3 + Math.random() * 4; continue;
+      }
+      const opties = RICHT.map(([a, b]) => ({ q: d.hex.q + a, r: d.hex.r + b })).filter(h => vrijeHex(h.q, h.r));
+      if (!opties.length) { d.wacht = 2; continue; }
+      const h = opties[Math.floor(Math.random() * opties.length)], c = hexNaarXZ(h.q, h.r);
+      d.doel = { x: c.x + (Math.random() - 0.5) * 0.9, z: c.z + (Math.random() - 0.5) * 0.9 }; d.hex = h;
+      speel(w, d.f, 'Walking_A');
+    }
+    const dx = d.doel.x - p.x, dz = d.doel.z - p.z, l = Math.hypot(dx, dz);
+    if (l < 0.06) { d.doel = null; if (Math.random() < 0.35) { d.wacht = 1 + Math.random() * 3; speel(w, d.f, 'Idle'); } continue; }
+    const v = Math.min(l, 0.75 * dt); p.x += dx / l * v; p.z += dz / l * v;
+    let r = Math.atan2(dx, dz) - d.f.groep.rotation.y; r = Math.atan2(Math.sin(r), Math.cos(r)); d.f.groep.rotation.y += r * Math.min(1, dt * 8);
+  }
+}
 function stapThuis(dt) {
-  const nu = Date.now();
+  const nu = Date.now(); stapDorp(dt);
   for (const s of thuis.schepen) { s.fase += dt; s.obj.position.y = Math.sin(s.fase * 1.4) * 0.05; s.obj.rotation.z = Math.sin(s.fase) * 0.03; }
   // bouwen: steigers, hamers en stof
   let bouwt = false;
@@ -220,7 +263,7 @@ function bouwBlad(q, r) {
     if (fout === 'geld') { tekort(kosten(type, 1)); return; }
     if (fout) { geluid.speel('doek'); return; }
     const res = bouw(spel, thuisVorm, type, q, r, Date.now(), BOUWTIJD);
-    if (res.gebouw) { thuis.beeld.zetGebouw(res.gebouw); thuis.beeld.steigers(res.gebouw.id, true); geluid.speel('hamer', { volume: 0.5 }); stofWolk(...Object.values(hexNaarXZ(q, r))); werkGrondBij(); bewaar(); sluitBlad(); }
+    if (res.gebouw) { thuis.beeld.zetGebouw(res.gebouw); for (const d of thuis.dorp) if (d.hex.q === q && d.hex.r === r) { const n = [...thuisVorm.land.values()].find(h => vrijeHex(h.q, h.r)); if (n) { d.hex = { q: n.q, r: n.r }; d.doel = null; d.f.groep.position.set(n.x, 0, n.z); } } if (res.gebouw.type === 'huis') setTimeout(() => { if (modus === 'thuis') zetDorpelingen(); }, BOUWTIJD * 1000 + 300); thuis.beeld.steigers(res.gebouw.id, true); geluid.speel('hamer', { volume: 0.5 }); stofWolk(...Object.values(hexNaarXZ(q, r))); werkGrondBij(); bewaar(); sluitBlad(); }
   }));
 }
 function gebouwBlad(g) {
