@@ -107,3 +107,25 @@ export function buit(eiland) {
   if (eiland.soort === 'klooster') return { hout: 40 * s, steen: 30 * s, zilver: 160 + 110 * s };
   return { hout: 180 + 150 * s, steen: 140 + 130 * s, zilver: 60 + 70 * s };
 }
+
+// Levels: één doel per level, zoals in een echt spel. tel(spel) geeft [nu, nodig].
+const verslagen = (s, ids) => ids.filter(id => s.verslagen[id]).length;
+const telType = (s, t, niv = 1) => s.gebouwen.filter(g => g.type === t && g.niveau >= niv && !(g.bouwTot > Date.now())).length;
+const hal = (s) => (s.gebouwen.find(g => g.type === 'hal') || { niveau: 1 }).niveau;
+export const LEVELS = [
+  { naam: 'Het eerste dorp', doel: 'Bouw een tweede houtzagerij', beeld: 'g_zagerij', tel: s => [Math.min(2, telType(s, 'zagerij')), 2], beloning: { steen: 150 } },
+  { naam: 'Hout voor de winter', doel: 'Haal 300 hout op bij je zagerijen', beeld: 'hout', tel: s => [Math.min(300, s.stats?.hout || 0), 300], beloning: { zilver: 100 } },
+  { naam: 'De eerste tocht', doel: 'Plunder het eiland van Jarl Ragnvald', beeld: 'r_hal', tel: s => [verslagen(s, ['j0']), 1], beloning: { hout: 200, steen: 200 } },
+  { naam: 'Zilver uit het klooster', doel: 'Plunder het klooster', beeld: 'r_klooster', tel: s => [verslagen(s, ['k0']), 1], beloning: { zilver: 200 } },
+  { naam: 'Een grotere hal', doel: 'Maak je mede-hal niveau 2', beeld: 'g_hal', tel: s => [Math.min(2, hal(s)), 2], beloning: { hout: 300, steen: 300 } },
+  { naam: 'Het vuur van de smid', doel: 'Bouw een smidse en maak een krijger sterker', beeld: 'g_smidse', tel: s => [Math.min(1, Object.values(s.smidse).reduce((a, b) => a + b, 0)), 1], beloning: { zilver: 250 } },
+  { naam: 'Twee jarls', doel: 'Versla Jarl Sigrun en Jarl Hallbjorn', beeld: 'r_hal', tel: s => [verslagen(s, ['j1', 'j2']), 2], beloning: { hout: 500, steen: 500 } },
+  { naam: 'De lange winter', doel: 'Houd je eiland in de winter', beeld: 'g_toren', tel: s => [Math.min(1, s.stats?.winterGehouden || 0), 1], beloning: { zilver: 400 } },
+  { naam: 'Jarl van de fjord', doel: 'Maak je mede-hal niveau 3', beeld: 'g_hal', tel: s => [Math.min(3, hal(s)), 3], beloning: { hout: 800, steen: 800 } },
+  { naam: 'Jarl Thyra', doel: 'Versla Jarl Thyra', beeld: 'r_hal', tel: s => [verslagen(s, ['j3']), 1], beloning: { zilver: 600 } },
+  { naam: 'Het oosten', doel: 'Versla Jarl Eystein en Jarl Gunnhild', beeld: 'r_hal', tel: s => [verslagen(s, ['j4', 'j5']), 2], beloning: { hout: 1200, steen: 1200 } },
+  { naam: 'Rijk aan zilver', doel: 'Plunder alle drie de kloosters', beeld: 'r_klooster', tel: s => [verslagen(s, ['k0', 'k1', 'k2']), 3], beloning: { zilver: 1200 } },
+  { naam: 'De grote hal', doel: 'Maak je mede-hal niveau 5', beeld: 'g_hal', tel: s => [Math.min(5, hal(s)), 5], beloning: { hout: 2000, steen: 2000 } },
+  { naam: 'Ketil en Asta', doel: 'Versla Jarl Ketil en Jarl Asta', beeld: 'r_hal', tel: s => [verslagen(s, ['j6', 'j7']), 2], beloning: { zilver: 1500 } },
+  { naam: 'Koning van het noorden', doel: 'Versla Jarl Brand en Jarl Ulfhild', beeld: 'r_hal', tel: s => [verslagen(s, ['j8', 'j9']), 2], beloning: { zilver: 3000 } },
+];

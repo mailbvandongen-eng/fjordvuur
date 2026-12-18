@@ -1,6 +1,14 @@
 // Eén vaste plek voor het versienummer. Bovenaan de nieuwste. Korte uitleg in gewone taal.
 export const VERSIES = [
   {
+    versie: '1.2.0', datum: '18 december 2026',
+    tekst: [
+      'Nieuw: een introfilmpje. Je vloot vaart door de fjord naar huis. Overslaan kan, terugkijken via het menu.',
+      'Nieuw: levels. Elk level heeft een doel en een beloning. Linksboven zie je wat je nu moet doen.',
+      'Werklui: houthakkers hakken bomen en sjouwen de stammen naar de zagerij. Steenhouwers brengen steen naar de mede-hal, de koopman brengt zakken van de markt.',
+    ],
+  },
+  {
     versie: '1.1.0', datum: '18 december 2026',
     tekst: [
       'Je dorp leeft: Vikingen lopen rond tussen de huizen en werken bij de zagerij, de groeve, de smidse en de markt.',

@@ -6,12 +6,12 @@ import { Geluid } from './geluid.js';
 import { VERSIE, VERSIES } from './versies.js';
 import {
   GEBOUWEN, AANTAL, KRIJGERS, KRACHTEN, BOUWBAAR, BOUWTIJD, MAX_NIVEAU, OPSLAG_MIN,
-  kosten, opbrengst, smidseKosten, eilandLijst, zichtbaar, buit, hexNaarXZ, xzNaarHex, sleutel, schepenVoor,
+  LEVELS, kosten, opbrengst, smidseKosten, eilandLijst, zichtbaar, buit, hexNaarXZ, xzNaarHex, sleutel, schepenVoor,
 } from './data.js';
 import {
   maakEilandVorm, maakVijandEiland, maakNatuur, toeval, nieuwSpel, halNiveau, aantalVan, kanBetalen, magBouwen, bouw, magOpwaarderen, opwaarderen,
   klaarLigt, verzamel, voegToe, krijgersInSchip, smidseOp, soortenOpen, naTocht, naWinter, winterAanvaller, strijdTegen, strijdThuis, computerLandt,
-  THUIS_ZAAD, THUIS_STRAAL, opLand, opslagMax,
+  THUIS_ZAAD, THUIS_STRAAL, opLand, opslagMax, levelStand, levelGehaald, bijwerkenOud,
 } from './regels.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,7 +19,7 @@ const OPSLAG = 'fjordvuur-spel';
 const geluid = new Geluid();
 const w = new Wereld($('spel'));
 window.fjord = { w, scherm: (x, z, y = 0) => w.naarScherm(x, y, z), tekenwerk: () => ({ ...w.renderer.info.render }) }; // voor de tests
-Object.defineProperty(window.fjord, 'staat', { get: () => ({ modus, spel, strijd: strijd && { uitslag: strijd.st.uitslag, levend: strijd.st.krijgers.filter(k => !k.weg).length, gevallen: strijd.st.gevallen, gunst: strijd.st.gunst, stranden: strijd.st.stranden.map(h => ({ x: h.x, z: h.z })), gebouwen: strijd.st.gebouwen.map(g => ({ type: g.type, x: g.x, z: g.z, weg: g.weg })) } }) });
+Object.defineProperty(window.fjord, 'staat', { get: () => ({ modus, spel, strijd: strijd && { uitslag: strijd.st.uitslag, levend: strijd.st.krijgers.filter(k => !k.weg).length, gevallen: strijd.st.gevallen, gunst: strijd.st.gunst, stranden: strijd.st.stranden.map(h => ({ x: h.x, z: h.z })), gebouwen: strijd.st.gebouwen.map(g => ({ type: g.type, x: g.x, z: g.z, weg: g.weg })) }, dorp: thuis?.dorp?.map(d => ({ taak: d.taak?.soort, fase: d.taak?.fase, draagt: !!d.last, x: +d.f.groep.position.x.toFixed(1), z: +d.f.groep.position.z.toFixed(1), pad: d.pad.length })) }) });
 
 // ---------- iconen (Lucide, ISC) ----------
 const IC = {
@@ -64,7 +64,7 @@ const pips = (n, max = MAX_NIVEAU) => `<div class="pips">${Array.from({ length: 
 
 // ---------- opslaan ----------
 let spel = null;
-function laadSpel() { try { const s = JSON.parse(localStorage.getItem(OPSLAG)); if (s?.versie === 1) return s; } catch { } return null; }
+function laadSpel() { try { const s = JSON.parse(localStorage.getItem(OPSLAG)); if (s?.versie === 1) return bijwerkenOud(s); } catch { } return null; }
 function bewaar() { if (spel) localStorage.setItem(OPSLAG, JSON.stringify(spel)); }
 addEventListener('pagehide', bewaar); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') bewaar(); });
 
@@ -73,7 +73,7 @@ let modus = null; // 'thuis' | 'kaart' | 'strijd'
 const toon = (id, aan) => $(id).classList.toggle('verborgen', !aan);
 function knoppenVoor(m) {
   toon('boven', m === 'thuis' || m === 'kaart'); toon('thuisKnoppen', m === 'thuis'); toon('kaartKnoppen', m === 'kaart');
-  toon('strijdBoven', m === 'strijd'); toon('schepenBalk', m === 'strijd'); toon('krachten', m === 'strijd');
+  toon('levelPil', m === 'thuis' || m === 'kaart'); toon('strijdBoven', m === 'strijd'); toon('schepenBalk', m === 'strijd'); toon('krachten', m === 'strijd');
   sluitBlad();
 }
 function werkGrondBij(plop) {
@@ -83,6 +83,7 @@ function werkGrondBij(plop) {
   }
   const winter = spel.seizoen === 'winter';
   $('seizoen').innerHTML = ic(winter ? 'sneeuw' : 'zon'); $('seizoen').classList.toggle('winter', winter);
+  werkLevelBij();
 }
 function tekort(k) {
   for (const [g, v] of Object.entries(k)) if ((spel.grond[g] || 0) < v) { const el = document.querySelector(`#grond .gs[data-g="${g}"]`); el.classList.remove('tekort'); void el.offsetWidth; el.classList.add('tekort'); setTimeout(() => el.classList.remove('tekort'), 600); }
@@ -148,51 +149,106 @@ function zetSchepenThuis() {
   });
 }
 let hamerKlok = 0;
-// ---------- dorpelingen: Vikingen die rondlopen en bij de gebouwen werken ----------
-const DORP_SOORTEN = ['berserker', 'schildmaagd', 'bijlwerper', 'berserker', 'volva', 'schildmaagd'];
-const WERK = { zagerij: '1H_Melee_Attack_Chop', groeve: '1H_Melee_Attack_Chop', smidse: 'Interact', markt: 'Interact', bron: 'Spellcast_Raise', hal: 'Cheer', huis: 'Interact', toren: 'Idle' };
-function vrijeHex(q, r) {
-  const t = thuisVorm.land.get(sleutel(q, r)); if (!t || t.kust) return false;
-  return !spel.gebouwen.some(g => g.q === q && g.r === r) && !thuis.beeld.heeftNatuur(q, r);
+// ---------- dorpelingen en werklui ----------
+// Wandelaars lopen rond. Werklui hebben een taak: houthakkers hakken bomen en brengen stammen naar de zagerij,
+// steenhouwers brengen steen van de groeve naar de hal, de koopman brengt zakken van de markt naar de hal.
+const RICHT = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+const WERK = { smidse: 'Interact', markt: 'Interact', bron: 'Spellcast_Raise', hal: 'Cheer', huis: 'Interact' };
+const bezet = (q, r) => spel.gebouwen.some(g => g.q === q && g.r === r);
+function loopbaar(q, r) { const t = thuisVorm.land.get(sleutel(q, r)); return !!t && !t.kust && !bezet(q, r) && !thuis.beeld.heeftNatuur(q, r); }
+const vrijeHex = loopbaar;
+const boomOp = (() => { const m = new Map(); for (const n of thuisNatuur) if (n.soort.startsWith('tree')) m.set(sleutel(n.q, n.r), n); return m; })();
+// kortste weg over loopbare tegels naar een tegel naast het doel
+function route(van, doel) {
+  const naast = new Set(RICHT.map(([a, b]) => sleutel(doel.q + a, doel.r + b)));
+  const vorig = new Map([[sleutel(van.q, van.r), null]]), rij = [van];
+  while (rij.length) {
+    const h = rij.shift(), k = sleutel(h.q, h.r);
+    if (naast.has(k) && loopbaar(h.q, h.r) || (naast.has(k) && k === sleutel(van.q, van.r))) { const pad = []; let c = k; while (c) { const [q, r] = c.split(',').map(Number); pad.unshift({ q, r }); c = vorig.get(c); } return pad; }
+    for (const [a, b] of RICHT) { const n = { q: h.q + a, r: h.r + b }, nk = sleutel(n.q, n.r); if (!vorig.has(nk) && loopbaar(n.q, n.r)) { vorig.set(nk, k); rij.push(n); } }
+  }
+  return null;
+}
+function maakDorpeling(soort, h) {
+  const f = maakKrijger(w, soort, 'blue'); f.groep.scale.setScalar(1.05);
+  f.groep.position.set(h.x + (Math.random() - 0.5) * 0.6, 0, h.z + (Math.random() - 0.5) * 0.6); w.groep.add(f.groep); w.mixers.add(f.mixer); speel(w, f, 'Idle');
+  return { f, hex: { q: h.q, r: h.r }, pad: [], wacht: Math.random() * 2 };
 }
 function zetDorpelingen() {
   for (const d of thuis.dorp || []) { w.groep.remove(d.f.groep); w.mixers.delete(d.f.mixer); }
   thuis.dorp = [];
-  const n = Math.min(14, 3 + aantalVan(spel, 'huis') * 2);
-  const vrij = [...thuisVorm.land.values()].filter(h => vrijeHex(h.q, h.r));
-  for (let i = 0; i < n && vrij.length; i++) {
-    const h = vrij[(i * 7 + 3) % vrij.length], soort = DORP_SOORTEN[i % DORP_SOORTEN.length];
-    const f = maakKrijger(w, soort, 'blue'); f.groep.scale.setScalar(1.05);
-    f.groep.position.set(h.x + (Math.random() - 0.5), 0, h.z + (Math.random() - 0.5)); w.groep.add(f.groep); w.mixers.add(f.mixer); speel(w, f, 'Idle');
-    thuis.dorp.push({ f, hex: { q: h.q, r: h.r }, doel: null, wacht: Math.random() * 3, werk: 0 });
+  const vrij = [...thuisVorm.land.values()].filter(h => loopbaar(h.q, h.r)); if (!vrij.length) return;
+  const dichtbij = (g) => { const { x, z } = hexNaarXZ(g.q, g.r); return vrij.slice().sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]; };
+  for (const g of spel.gebouwen) {
+    const taak = { zagerij: ['berserker', 'hout'], groeve: ['bijlwerper', 'steen'], markt: ['schildmaagd', 'zak'] }[g.type]; if (!taak) continue;
+    const d = maakDorpeling(taak[0], dichtbij(g)); d.taak = { soort: taak[1], gebouw: g, fase: 'heen' }; thuis.dorp.push(d);
   }
+  const n = Math.min(8, 1 + aantalVan(spel, 'huis'));
+  for (let i = 0; i < n; i++) thuis.dorp.push(maakDorpeling(['schildmaagd', 'volva', 'berserker', 'bijlwerper'][i % 4], vrij[(i * 7 + 3) % vrij.length]));
+}
+function draag(d, wat) {
+  if (d.last) { d.f.groep.remove(d.last); d.last = null; }
+  if (!wat) return;
+  const o = w.kloon({ hout: 'resource_lumber', steen: 'resource_stone', zak: 'sack' }[wat]);
+  o.scale.setScalar(wat === 'zak' ? 1.6 : 0.42); o.position.set(0, wat === 'zak' ? 0.62 : 0.68, 0.12); o.rotation.y = Math.PI / 2; d.f.groep.add(o); d.last = o;
+}
+function kijkNaar(d, q, r) { const { x, z } = hexNaarXZ(q, r), p = d.f.groep.position; d.f.groep.rotation.y = Math.atan2(x - p.x, z - p.z); }
+function volgendeTaak(d) {
+  const t = d.taak, g = t.gebouw, hal = spel.gebouwen.find(x => x.type === 'hal');
+  if (t.soort === 'hout') {
+    if (t.fase === 'heen') { // naar de dichtstbijzijnde boom
+      // een boom een eindje verderop (niet de buurboom), steeds een andere uit de dichtstbijzijnde drie
+      const bomen = [...boomOp.values()].filter(n => thuis.beeld.heeftNatuur(n.q, n.r)).map(n => ({ n, dd: (Math.abs(n.q - g.q) + Math.abs(n.r - g.r) + Math.abs(n.q + n.r - g.q - g.r)) / 2 }));
+      const ver = bomen.filter(b => b.dd >= 3).sort((a, b) => a.dd - b.dd), lijst = ver.length ? ver : bomen.sort((a, b) => a.dd - b.dd);
+      const beste = lijst[Math.floor(Math.random() * Math.min(3, lijst.length))]?.n;
+      if (!beste) return null; t.doel = beste; t.actie = '1H_Melee_Attack_Chop'; t.duur = 3.2; t.daarna = 'terug'; t.pak = 'hout'; return beste;
+    }
+    t.doel = g; t.actie = 'Interact'; t.duur = 1.2; t.daarna = 'heen'; t.pak = null; return g;
+  }
+  // steen en zakken: bij het eigen gebouw oppakken, naar de hal brengen
+  if (t.fase === 'heen') { t.doel = g; t.actie = t.soort === 'steen' ? '1H_Melee_Attack_Chop' : 'Interact'; t.duur = 2.6; t.daarna = 'terug'; t.pak = t.soort; return g; }
+  t.doel = hal; t.actie = 'Interact'; t.duur = 1.2; t.daarna = 'heen'; t.pak = null; return hal;
 }
 function stapDorp(dt) {
-  const RICHT = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
   for (const d of thuis.dorp || []) {
     const p = d.f.groep.position;
-    if (d.wacht > 0) { d.wacht -= dt; if (d.wacht <= 0) speel(w, d.f, 'Idle'); continue; }
-    if (!d.doel) {
-      // naast een gebouw? dan eerst even werken
-      const buur = RICHT.map(([a, b]) => spel.gebouwen.find(g => g.q === d.hex.q + a && g.r === d.hex.r + b && g.bouwTot <= Date.now())).find(Boolean);
-      if (buur && Math.random() < 0.45 && WERK[buur.type]) {
-        const { x, z } = hexNaarXZ(buur.q, buur.r); d.f.groep.rotation.y = Math.atan2(x - p.x, z - p.z);
-        speel(w, d.f, WERK[buur.type]); d.wacht = 3 + Math.random() * 4; continue;
-      }
-      const opties = RICHT.map(([a, b]) => ({ q: d.hex.q + a, r: d.hex.r + b })).filter(h => vrijeHex(h.q, h.r));
-      if (!opties.length) { d.wacht = 2; continue; }
-      const h = opties[Math.floor(Math.random() * opties.length)], c = hexNaarXZ(h.q, h.r);
-      d.doel = { x: c.x + (Math.random() - 0.5) * 0.9, z: c.z + (Math.random() - 0.5) * 0.9 }; d.hex = h;
-      speel(w, d.f, 'Walking_A');
+    if (d.wacht > 0) {
+      d.wacht -= dt;
+      if (d.wacht <= 0 && d.klaarMet) { const t = d.taak; draag(d, t.pak); if (t.pak === 'hout' && Math.random() < 0.5) geluid.speel('bijl', { volume: 0.12 }); if (!t.pak) { stofWolk(p.x, p.z); } t.fase = t.daarna; d.klaarMet = false; }
+      if (d.wacht <= 0) speel(w, d.f, 'Idle');
+      continue;
     }
-    const dx = d.doel.x - p.x, dz = d.doel.z - p.z, l = Math.hypot(dx, dz);
-    if (l < 0.06) { d.doel = null; if (Math.random() < 0.35) { d.wacht = 1 + Math.random() * 3; speel(w, d.f, 'Idle'); } continue; }
-    const v = Math.min(l, 0.75 * dt); p.x += dx / l * v; p.z += dz / l * v;
+    if (!d.pad.length) {
+      if (d.onderweg) { // aangekomen
+        d.onderweg = false;
+        if (d.taak && d.taak.doel) { kijkNaar(d, d.taak.doel.q, d.taak.doel.r); speel(w, d.f, d.taak.actie); d.wacht = d.taak.duur; d.klaarMet = true; continue; }
+      }
+      let doel;
+      if (d.taak) doel = volgendeTaak(d);
+      if (doel) { d.pad = route(d.hex, doel) || []; if (!d.pad.length) { d.taak.fase = d.taak.daarna; d.wacht = 1; continue; } d.onderweg = true; }
+      else {
+        // wandelaar: soms even werken bij een gebouw ernaast, anders een stukje lopen
+        const buur = RICHT.map(([a, b]) => spel.gebouwen.find(g => g.q === d.hex.q + a && g.r === d.hex.r + b && g.bouwTot <= Date.now())).find(g => g && WERK[g.type]);
+        if (buur && Math.random() < 0.4) { kijkNaar(d, buur.q, buur.r); speel(w, d.f, WERK[buur.type]); d.wacht = 3 + Math.random() * 3; continue; }
+        const opties = RICHT.map(([a, b]) => ({ q: d.hex.q + a, r: d.hex.r + b })).filter(h => loopbaar(h.q, h.r));
+        if (!opties.length) { d.wacht = 2; continue; }
+        d.pad = [opties[Math.floor(Math.random() * opties.length)]];
+        if (Math.random() < 0.3) { d.wacht = 1 + Math.random() * 2; continue; }
+      }
+      speel(w, d.f, 'Walking_A', { snel: d.last ? 0.85 : 1 });
+    }
+    const h = d.pad[0], c = hexNaarXZ(h.q, h.r);
+    h.x ??= c.x + (Math.random() - 0.5) * 0.7; h.z ??= c.z + (Math.random() - 0.5) * 0.7;
+    const dx = h.x - p.x, dz = h.z - p.z, l = Math.hypot(dx, dz);
+    if (l < 0.06) { d.hex = { q: h.q, r: h.r }; d.pad.shift(); continue; }
+    const v = Math.min(l, (d.last ? 0.62 : 0.78) * dt); p.x += dx / l * v; p.z += dz / l * v;
     let r = Math.atan2(dx, dz) - d.f.groep.rotation.y; r = Math.atan2(Math.sin(r), Math.cos(r)); d.f.groep.rotation.y += r * Math.min(1, dt * 8);
+    speel(w, d.f, 'Walking_A', { snel: d.last ? 0.85 : 1 });
   }
 }
 function stapThuis(dt) {
   const nu = Date.now(); stapDorp(dt);
+  thuis.levelKlok = (thuis.levelKlok || 0) - dt; if (thuis.levelKlok <= 0) { thuis.levelKlok = 1; werkLevelBij(); }
   for (const s of thuis.schepen) { s.fase += dt; s.obj.position.y = Math.sin(s.fase * 1.4) * 0.05; s.obj.rotation.z = Math.sin(s.fase) * 0.03; }
   // bouwen: steigers, hamers en stof
   let bouwt = false;
@@ -209,7 +265,7 @@ function stapThuis(dt) {
     const soort = GEBOUWEN[g.type].maakt; if (!soort) continue;
     const n = klaarLigt(g, nu), drempel = Math.max(15, opbrengst(g.niveau) * 1.5);
     let b = thuis.bubbels.get(g.id);
-    if (n >= drempel && g.bouwTot <= nu) {
+    if (n >= drempel && g.bouwTot <= nu && !intro) {
       if (!b) { b = document.createElement('div'); b.className = 'bubbel'; b.innerHTML = `<img src="${BEELD[soort]}" alt="">`; document.body.appendChild(b); thuis.bubbels.set(g.id, b); }
       const e = thuis.beeld.gebouwen.get(g.id); const s = w.naarScherm(e.houder.position.x, e.hoogte + 0.5, e.houder.position.z);
       b.style.left = s.x + 'px'; b.style.top = s.y + 'px';
@@ -263,7 +319,7 @@ function bouwBlad(q, r) {
     if (fout === 'geld') { tekort(kosten(type, 1)); return; }
     if (fout) { geluid.speel('doek'); return; }
     const res = bouw(spel, thuisVorm, type, q, r, Date.now(), BOUWTIJD);
-    if (res.gebouw) { thuis.beeld.zetGebouw(res.gebouw); for (const d of thuis.dorp) if (d.hex.q === q && d.hex.r === r) { const n = [...thuisVorm.land.values()].find(h => vrijeHex(h.q, h.r)); if (n) { d.hex = { q: n.q, r: n.r }; d.doel = null; d.f.groep.position.set(n.x, 0, n.z); } } if (res.gebouw.type === 'huis') setTimeout(() => { if (modus === 'thuis') zetDorpelingen(); }, BOUWTIJD * 1000 + 300); thuis.beeld.steigers(res.gebouw.id, true); geluid.speel('hamer', { volume: 0.5 }); stofWolk(...Object.values(hexNaarXZ(q, r))); werkGrondBij(); bewaar(); sluitBlad(); }
+    if (res.gebouw) { thuis.beeld.zetGebouw(res.gebouw); for (const d of thuis.dorp) if (d.hex.q === q && d.hex.r === r) { const n = [...thuisVorm.land.values()].find(h => vrijeHex(h.q, h.r)); if (n) { d.hex = { q: n.q, r: n.r }; d.pad = []; d.f.groep.position.set(n.x, 0, n.z); } } setTimeout(() => { if (modus === 'thuis') zetDorpelingen(); }, BOUWTIJD * 1000 + 300); thuis.beeld.steigers(res.gebouw.id, true); geluid.speel('hamer', { volume: 0.5 }); stofWolk(...Object.values(hexNaarXZ(q, r))); werkGrondBij(); bewaar(); sluitBlad(); }
   }));
 }
 function gebouwBlad(g) {
@@ -513,6 +569,84 @@ function toonUitslag() {
 }
 
 // =====================================================================
+// LEVELS
+// =====================================================================
+function werkLevelBij() {
+  if (!spel) return; const s = levelStand(spel), pil = $('levelPil');
+  if (s.uit) { pil.querySelector('img').src = BEELD.kist; pil.querySelector('b').textContent = 'Alle levels gehaald'; pil.querySelector('s').style.width = '100%'; pil.classList.remove('klaar'); return; }
+  pil.querySelector('img').src = BEELD[s.l.beeld]; pil.querySelector('b').textContent = `Level ${s.level + 1} · ${s.l.doel}`;
+  pil.querySelector('s').style.width = Math.round(s.nu / s.nodig * 100) + '%'; pil.classList.toggle('klaar', s.klaar);
+  // gehaald: na een tel een feestje, maar niet midden in iets anders
+  if (s.klaar && modus === 'thuis' && $('blad').classList.contains('verborgen') && !feestGepland) { feestGepland = true; setTimeout(() => { feestGepland = false; if (modus === 'thuis' && $('blad').classList.contains('verborgen') && $('intro').classList.contains('verborgen')) levelFeest(); }, 900); }
+}
+let feestGepland = false;
+function levelKaart() {
+  const s = levelStand(spel); if (s.uit) { openBlad(`<div class="levelKaart"><img class="groot" src="${BEELD.kist}" alt=""><h2>Koning van het noorden</h2></div>`); return; }
+  if (s.klaar) { levelFeest(); return; }
+  openBlad(`<div class="levelKaart"><div class="nr">Level ${s.level + 1}</div><h2>${s.l.naam}</h2><img class="groot" src="${BEELD[s.l.beeld]}" alt="">
+    <div class="doel">${s.l.doel}</div><div class="balkje"><i style="width:${Math.round(s.nu / s.nodig * 100)}%"></i></div>
+    <div class="prijsRij">${prijsHtml(s.l.beloning)}</div><button class="groteKnop" id="levelOk">Aan de slag</button></div>`);
+  $('levelOk').addEventListener('click', sluitBlad);
+}
+function levelFeest() {
+  const s = levelStand(spel); if (!s.klaar || s.uit) return;
+  const r = levelGehaald(spel); bewaar(); werkGrondBij(true);
+  geluid.speel('juich', { volume: 0.6 }); geluid.speel('hoorn', { volume: 0.5 });
+  openBlad(`<div class="levelKaart"><div class="nr">Level ${r.gehaald + 1} gehaald</div><h2>${LEVELS[r.gehaald].naam}</h2><img class="groot" src="${BEELD.kist}" alt="">
+    <div class="prijsRij">${Object.entries(r.beloning).map(([g, v]) => `<span><img src="${BEELD[g]}" alt="">+${v}</span>`).join('')}</div>
+    <button class="groteKnop" id="levelVerder">${LEVELS[spel.level] ? 'Level ' + (spel.level + 1) : 'Verder'}</button></div>`);
+  $('levelVerder').addEventListener('click', () => { if (LEVELS[spel.level]) levelKaart(); else sluitBlad(); });
+}
+$('levelPil').addEventListener('click', () => { geluid.start(); levelKaart(); });
+
+// =====================================================================
+// INTRO: de vloot vaart door de fjord naar huis
+// =====================================================================
+let intro = null;
+function speelIntro(klaar) {
+  naarThuis(); knoppenVoor(null); w.tik = () => {};
+  const el = $('intro'); el.classList.remove('verborgen', 'weg'); $('introTitel').classList.remove('aan'); $('introTekst').classList.remove('aan');
+  geluid.start(); geluid.sfeer(false);
+  const schepen = [];
+  for (let i = 0; i < 3; i++) { const s = maakSchip(w, 'blue'); w.groep.add(s); schepen.push({ s, x: -3 + i * 3.2, z0: 34 + i * 2.5, fase: i }); }
+  const oud = { hoek: w.kijk.hoek, draai: w.kijk.draai, grens: w.kijk.grens };
+  w.kijk.grens = 100; w.doelKijk = null;
+  const teksten = [[0.6, 4.2, 'Noorwegen, het jaar 793.'], [4.8, 8.6, 'Jij bent de jarl van een klein eiland in de fjord.'], [9.2, 12.8, 'Bouw je dorp. Vaar uit. Word de sterkste jarl van het noorden.']];
+  // camerapunten: [tijd, x, z, afstand, hoek, draai]
+  const punten = [[0, 2, 42, 9, 0.16, -0.5], [5, 0, 30, 12, 0.24, -0.15], [10, 0, 16, 18, 0.5, 0.15], [14, 0, 4, 26, 0.85, 0.3], [17, 0, 2, innerWidth < innerHeight ? 30 : 24, oud.hoek, oud.draai]];
+  const zacht = (f) => f * f * (3 - 2 * f);
+  let t = 0, hoorn = [2.5, 11.5], tekst = -1;
+  const stap = (dt) => {
+    t += dt;
+    let a = punten[0], b = punten[punten.length - 1];
+    for (let i = 0; i < punten.length - 1; i++) if (t >= punten[i][0] && t <= punten[i + 1][0]) { a = punten[i]; b = punten[i + 1]; }
+    const f = t >= b[0] ? 1 : zacht((t - a[0]) / (b[0] - a[0] || 1));
+    const m = (k) => a[k] + (b[k] - a[k]) * f;
+    w.kijk.x = m(1); w.kijk.z = m(2); w.kijk.afstand = m(3); w.kijk.hoek = m(4); w.kijk.draai = m(5);
+    for (const sc of schepen) {
+      const z = Math.max(9.5, sc.z0 - t * 1.9); sc.s.position.set(sc.x, Math.sin(t * 1.5 + sc.fase) * 0.05, z); sc.s.rotation.set(0, Math.PI, Math.sin(t + sc.fase) * 0.03);
+      if (z > 9.6 && Math.random() < dt * 14) w.stof.zet({ x: sc.x + (Math.random() - 0.5) * 0.6, y: 0, z: z + 1.1, vz: 0.4, maat: 0.3, groei: 1.6, vervaag: true, duur: 1.2, r: 0.95, g: 0.97, b: 1 });
+    }
+    const nu = teksten.findIndex(([v, tot]) => t >= v && t < tot);
+    if (nu !== tekst) { tekst = nu; const p = $('introTekst'); if (nu < 0) p.classList.remove('aan'); else { p.textContent = teksten[nu][2]; p.classList.add('aan'); } }
+    if (hoorn.length && t > hoorn[0]) { hoorn.shift(); geluid.speel('hoorn', { volume: 0.7 }); }
+    if (t > 12.6) $('introTitel').classList.add('aan');
+    if (t > 15.6) el.classList.add('weg');
+    if (t > 17.2) stop();
+  };
+  const stop = () => {
+    if (!intro) return; w.elkeFrame.delete(stap); intro = null;
+    for (const sc of schepen) w.groep.remove(sc.s);
+    w.kijk.hoek = oud.hoek; w.kijk.draai = oud.draai; w.kijk.grens = oud.grens;
+    el.classList.add('verborgen'); localStorage.setItem('fjordvuur-intro-gezien', '1');
+    naarThuis(); klaar?.();
+  };
+  intro = { stop }; w.elkeFrame.add(stap);
+}
+$('introOver').addEventListener('click', () => intro?.stop());
+$('menuIntro').addEventListener('click', () => { toon('menu', false); speelIntro(() => levelKaart()); });
+
+// =====================================================================
 // BEGIN, MENU, MAKERS, UPDATES
 // =====================================================================
 $('versieKnop').textContent = $('versieKnop2').textContent = 'Versie ' + VERSIE;
@@ -529,14 +663,18 @@ async function start() {
   toonWijzigingenNaUpdate();
   window.fjord.klaar = true;
 }
-$('spelen').addEventListener('click', () => { geluid.start(); geluid.sfeer(spel.seizoen === 'winter'); toon('begin', false); naarThuis(); });
+$('spelen').addEventListener('click', () => {
+  geluid.start(); geluid.sfeer(spel.seizoen === 'winter'); toon('begin', false);
+  if (!localStorage.getItem('fjordvuur-intro-gezien') && !spel.tochten && !Object.keys(spel.verslagen).length) speelIntro(() => levelKaart());
+  else naarThuis();
+});
 $('menuKnop').addEventListener('click', () => { $('menuGeluid').textContent = geluid.aan ? 'Geluid uit' : 'Geluid aan'; $('menuOpnieuw').classList.remove('zeker'); $('menuOpnieuw').textContent = 'Opnieuw beginnen'; toon('menu', true); });
 $('menuVerder').addEventListener('click', () => toon('menu', false));
 $('menuGeluid').addEventListener('click', () => { geluid.start(); geluid.zetAan(!geluid.aan); $('menuGeluid').textContent = geluid.aan ? 'Geluid uit' : 'Geluid aan'; });
 $('menuMakers').addEventListener('click', () => toonTekst(MAKERS));
 $('menuOpnieuw').addEventListener('click', (e) => {
   const k = e.currentTarget; if (!k.classList.contains('zeker')) { k.classList.add('zeker'); k.textContent = 'Zeker? Tik nog een keer'; return; }
-  spel = nieuwSpel(); bewaar(); toon('menu', false); naarThuis();
+  spel = nieuwSpel(); bewaar(); toon('menu', false); speelIntro(() => levelKaart());
 });
 for (const id of ['versieKnop', 'versieKnop2']) $(id).addEventListener('click', () => toonTekst(wijzigingenHtml()));
 $('tekstDicht').addEventListener('click', () => { if ($('nietMeer').checked) localStorage.setItem('fjordvuur-niet-meer', '1'); toon('tekstVenster', false); });

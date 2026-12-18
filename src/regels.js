@@ -1,6 +1,6 @@
 // Spelregels zonder beeld: eilanden maken, bouwen, grondstoffen, de strijd. Draait ook in node (tools/test.mjs).
 import {
-  GEBOUWEN, AANTAL, KRIJGERS, KRACHTEN, RICHTINGEN, MAX_NIVEAU, SMIDSE_GROEI, TOCHTEN_PER_ZOMER,
+  LEVELS, GEBOUWEN, AANTAL, KRIJGERS, KRACHTEN, RICHTINGEN, MAX_NIVEAU, SMIDSE_GROEI, TOCHTEN_PER_ZOMER,
   hexNaarXZ, xzNaarHex, sleutel, hexAfstand, kosten, hpVan, schadeVan, opbrengst, OPSLAG_MIN, schepenVoor, ruimtePerSchip, startGunst, smidseKosten, buit, eilandLijst,
 } from './data.js';
 
@@ -104,7 +104,7 @@ export function nieuwSpel(nu = Date.now()) {
     versie: 1, grond: { hout: 400, steen: 300, zilver: 120 },
     gebouwen: [g('hal', 0, 0), g('zagerij', 2, -1), g('groeve', -2, 1), g('toren', 1, 1), g('huis', -1, -1)],
     schepen: ['berserker', 'berserker'], smidse: { berserker: 0, schildmaagd: 0, bijlwerper: 0, volva: 0 },
-    verslagen: {}, tochten: 0, seizoen: 'zomer', winters: 0, gemaakt: nu,
+    verslagen: {}, tochten: 0, seizoen: 'zomer', winters: 0, gemaakt: nu, level: 0, stats: { hout: 0, steen: 0, zilver: 0, winterGehouden: 0 },
   };
 }
 export const halNiveau = (spel) => spel.gebouwen.find(g => g.type === 'hal')?.niveau || 1;
@@ -156,7 +156,7 @@ export function klaarLigt(g, nu = Date.now()) {
 export function verzamel(spel, g, nu = Date.now()) {
   const soort = GEBOUWEN[g.type].maakt; if (!soort) return null;
   const n = klaarLigt(g, nu); g.sinds = nu; if (!n) return null;
-  const echt = voegToe(spel, { [soort]: n }); return { soort, n: echt[soort] };
+  const echt = voegToe(spel, { [soort]: n }); (spel.stats ||= {})[soort] = (spel.stats[soort] || 0) + echt[soort]; return { soort, n: echt[soort] };
 }
 export const ruimte = (spel) => ruimtePerSchip(aantalVan(spel, 'huis'));
 export const krijgersInSchip = (spel, soort) => Math.max(1, Math.floor(ruimte(spel) / KRIJGERS[soort].plek));
@@ -175,7 +175,7 @@ export function naTocht(spel, eiland, gewonnen) {
   if (spel.tochten >= TOCHTEN_PER_ZOMER) { spel.seizoen = 'winter'; spel.tochten = 0; }
 }
 export function naWinter(spel, gehouden) {
-  spel.seizoen = 'zomer'; spel.winters++;
+  spel.seizoen = 'zomer'; spel.winters++; if (gehouden) { spel.stats ||= {}; spel.stats.winterGehouden = (spel.stats.winterGehouden || 0) + 1; }
   return gehouden;
 }
 // Wie valt je aan in de winter? Een jarl die iets sterker is dan wat je al verslagen hebt.
@@ -473,4 +473,20 @@ export function speelStrijdDoor(st, { slim = true, dt = 0.1 } = {}) {
     }
   }
   return st.uitslag;
+}
+
+// ---------- levels ----------
+export function bijwerkenOud(spel) { // opslag van 1.0/1.1: levels en tellers erbij
+  if (spel.level === undefined) spel.level = 0;
+  spel.stats ||= { hout: 0, steen: 0, zilver: 0, winterGehouden: 0 };
+  return spel;
+}
+export function levelStand(spel) {
+  const l = LEVELS[spel.level]; if (!l) return { klaar: true, uit: true };
+  const [nu, nodig] = l.tel(spel); return { level: spel.level, l, nu, nodig, klaar: nu >= nodig };
+}
+// Level gehaald: beloning erbij en door naar het volgende
+export function levelGehaald(spel) {
+  const s = levelStand(spel); if (!s.klaar || s.uit) return null;
+  const echt = voegToe(spel, s.l.beloning); spel.level++; return { gehaald: s.level, beloning: echt };
 }

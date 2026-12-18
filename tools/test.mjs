@@ -126,4 +126,16 @@ for (const e of eil) {
   naWinter(sp, true); ok(sp.seizoen === 'zomer' && sp.winters === 1, 'na de winter weer zomer');
 }
 
+// levels
+{
+  const { LEVELS } = await import('../src/data.js');
+  const { levelStand, levelGehaald, bijwerkenOud } = await import('../src/regels.js');
+  const sp = nieuwSpel(0); ok(sp.level === 0 && !levelStand(sp).klaar, 'level 1 nog niet gehaald bij het begin');
+  const oud = { ...nieuwSpel(0) }; delete oud.level; delete oud.stats; bijwerkenOud(oud); ok(oud.level === 0 && oud.stats.hout === 0, 'oude opslag krijgt levels');
+  for (const l of LEVELS) { const [a, b] = l.tel(sp); ok(Number.isFinite(a) && b > 0 && a <= b, 'level telt: ' + l.naam); ok(l.doel.length < 60, 'doel kort: ' + l.naam); }
+  sp.gebouwen.push({ id: 'z2', type: 'zagerij', niveau: 1, q: 3, r: 0, sinds: 0, bouwTot: 0 });
+  const z0 = sp.grond.steen; const r = levelGehaald(sp); ok(r && sp.level === 1 && sp.grond.steen > z0, 'level 1 gehaald met beloning');
+  ok(!levelGehaald(sp), 'level 2 niet vanzelf');
+  verzamel(sp, sp.gebouwen.find(g => g.type === 'zagerij'), 400 * 60000); ok(sp.stats.hout > 0, 'opgehaald hout telt');
+}
 console.log(`${n - fout}/${n} goed`); if (fout) process.exit(1);

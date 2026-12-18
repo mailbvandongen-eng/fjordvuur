@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="64x64" href="icon-64.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="src/stijl.css?v=1.1.0-cdbba4b0">
+<link rel="stylesheet" href="src/stijl.css?v=1.2.0-8619b1a4">
 </head>
 <body>
 <div id="spel"></div>
@@ -27,6 +27,12 @@
   </div>
   <div id="seizoen" class="rond klein" aria-label="Seizoen"></div>
 </div>
+
+<!-- Level: doel van nu -->
+<button id="levelPil" class="verborgen" aria-label="Doel"><img alt=""><span class="lt"><b></b><i><s></s></i></span></button>
+
+<!-- Intro -->
+<div id="intro" class="verborgen"><div class="balkBoven"></div><div class="balkOnder"></div><p id="introTekst"></p><h1 id="introTitel">Fjordvuur</h1><button id="introOver">Overslaan</button></div>
 
 <!-- Thuis: naar zee of verdedigen -->
 <div id="thuisKnoppen" class="verborgen">
@@ -75,6 +81,7 @@
     <button class="knop update verborgen" id="bijwerken">Nieuwe versie · bijwerken</button>
     <button class="knop" id="menuVerder">Verder</button>
     <button class="knop" id="menuGeluid">Geluid uit</button>
+    <button class="knop" id="menuIntro">Intro bekijken</button>
     <button class="knop" id="menuMakers">Makers</button>
     <button class="knop zacht" id="menuOpnieuw">Opnieuw beginnen</button>
     <button class="versie" id="versieKnop2"></button>
@@ -91,8 +98,8 @@
 </div>
 
 <!-- versie -->
-<script type="importmap">{"imports":{"./src/data.js":"./src/data.js?v=1.1.0-cdbba4b0","./src/eilandbeeld.js":"./src/eilandbeeld.js?v=1.1.0-cdbba4b0","./src/geluid.js":"./src/geluid.js?v=1.1.0-cdbba4b0","./src/main.js":"./src/main.js?v=1.1.0-cdbba4b0","./src/regels.js":"./src/regels.js?v=1.1.0-cdbba4b0","./src/strijdbeeld.js":"./src/strijdbeeld.js?v=1.1.0-cdbba4b0","./src/versies.js":"./src/versies.js?v=1.1.0-cdbba4b0","./src/wereld.js":"./src/wereld.js?v=1.1.0-cdbba4b0","./lib/meshopt_decoder.mjs":"./lib/meshopt_decoder.mjs?v=1.1.0-cdbba4b0","./lib/three-addons.js":"./lib/three-addons.js?v=1.1.0-cdbba4b0","./lib/three.module.js":"./lib/three.module.js?v=1.1.0-cdbba4b0"}}</script>
-<script type="module" src="./src/main.js?v=1.1.0-cdbba4b0"></script>
+<script type="importmap">{"imports":{"./src/data.js":"./src/data.js?v=1.2.0-8619b1a4","./src/eilandbeeld.js":"./src/eilandbeeld.js?v=1.2.0-8619b1a4","./src/geluid.js":"./src/geluid.js?v=1.2.0-8619b1a4","./src/main.js":"./src/main.js?v=1.2.0-8619b1a4","./src/regels.js":"./src/regels.js?v=1.2.0-8619b1a4","./src/strijdbeeld.js":"./src/strijdbeeld.js?v=1.2.0-8619b1a4","./src/versies.js":"./src/versies.js?v=1.2.0-8619b1a4","./src/wereld.js":"./src/wereld.js?v=1.2.0-8619b1a4","./lib/meshopt_decoder.mjs":"./lib/meshopt_decoder.mjs?v=1.2.0-8619b1a4","./lib/three-addons.js":"./lib/three-addons.js?v=1.2.0-8619b1a4","./lib/three.module.js":"./lib/three.module.js?v=1.2.0-8619b1a4"}}</script>
+<script type="module" src="./src/main.js?v=1.2.0-8619b1a4"></script>
 <!-- /versie -->
 </body>
 </html>

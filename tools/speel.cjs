@@ -15,7 +15,11 @@ const ok = (v, wat) => { if (!v) { console.log('FOUT:', wat); process.exitCode =
   const staat = () => p.evaluate(() => JSON.parse(JSON.stringify(window.fjord.staat)));
   await p.goto(url); await p.waitForFunction(() => window.fjord?.klaar, null, { timeout: 120000 }); await p.evaluate(() => { window.fjord.snel = 4; });
   await p.waitForTimeout(600); await foto('01-begin');
-  await p.click('#spelen'); await p.waitForTimeout(1000); await foto('02-thuis');
+  await p.click('#spelen'); await p.waitForTimeout(3000); await foto('02a-intro'); await p.waitForTimeout(6500); await foto('02b-intro');
+  ok(await p.isVisible('#intro'), 'intro speelt bij een nieuw spel'); await p.click('#introOver'); await p.waitForTimeout(800);
+  ok(await p.isVisible('#levelOk'), 'levelkaart na de intro'); await foto('02c-level1'); await p.click('#levelOk');
+  await p.waitForTimeout(6000); await foto('02-thuis');
+  ok(await p.isVisible('#levelPil'), 'doel zichtbaar');
   // 1. bouwen op een lege plek
   let s = await staat(); ok(s.modus === 'thuis', 'thuis na spelen');
   await tik(2, 1.7 * 2); await p.waitForTimeout(500); await foto('03-bouwblad');
@@ -23,6 +27,11 @@ const ok = (v, wat) => { if (!v) { console.log('FOUT:', wat); process.exitCode =
   const voor = s.spel.gebouwen.length;
   await p.click('.kaartje[data-type="huis"]'); await p.waitForTimeout(800); await foto('04-steigers');
   s = await staat(); ok(s.spel.gebouwen.length === voor + 1, 'huis gebouwd');
+  // level 1: tweede zagerij → feestje
+  await tik(-2, 1.7 * -2); await p.waitForTimeout(500); await p.click('.kaartje[data-type="zagerij"]'); await p.waitForTimeout(4500);
+  await p.waitForSelector('#levelVerder', { timeout: 8000 }).catch(() => {}); await foto('04b-level-gehaald');
+  ok(await p.isVisible('#levelVerder'), 'level 1 gehaald'); await p.click('#levelVerder'); await p.waitForTimeout(500); await foto('04c-level2'); await p.click('#levelOk');
+  s = await staat(); ok(s.spel.level === 1, 'nu level 2');
   await p.waitForTimeout(3500); await foto('05-klaar');
   // 2. gebouw openen (de hal)
   await tik(0, 0); await p.waitForTimeout(500); await foto('06-hal'); ok(await p.isVisible('#opwaarderen'), 'hal-blad met opwaardeerknop');
