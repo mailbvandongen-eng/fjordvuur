@@ -6,7 +6,7 @@ require('fs').mkdirSync(uit, { recursive: true });
 const ok = (v, wat) => { if (!v) { console.log('FOUT:', wat); process.exitCode = 1; } else console.log('ok:', wat); };
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const ctx = await b.newContext({ ...devices[process.env.LIGGEND ? 'iPhone 13 landscape' : 'iPhone 13'], deviceScaleFactor: 1, colorScheme: process.env.DONKER ? 'dark' : 'light' });
+  const ctx = await b.newContext({ ...devices[process.env.LIGGEND ? 'iPhone 13 landscape' : 'iPhone 13'], deviceScaleFactor: +(process.env.SCHAAL || 1), colorScheme: process.env.DONKER ? 'dark' : 'light' });
   const p = await ctx.newPage(); const fouten = [];
   p.on('pageerror', e => fouten.push(e.message)); p.on('console', m => { if (m.type() === 'error') fouten.push(m.text().slice(0, 300)); });
   p.on('response', r => { if (r.status() >= 400) fouten.push('MIST ' + r.url()); });
