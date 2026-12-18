@@ -1,0 +1,16 @@
+<!doctype html><html><head><base href="../"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;overflow:hidden}</style></head><body><div id="spel" style="position:fixed;inset:0"></div>
+<script type="module">
+import { Wereld } from './src/wereld.js'; import { EilandBeeld } from './src/eilandbeeld.js';
+import { maakEilandVorm, nieuwSpel, maakNatuur, toeval, maakVijandEiland } from './src/regels.js'; import { eilandLijst } from './src/data.js';
+const w = new Wereld(document.getElementById('spel')); await w.laad();
+const q = new URLSearchParams(location.search);
+let vorm, geb, nat;
+if (q.get('j')) { const d = maakVijandEiland(eilandLijst()[+q.get('j')]); vorm = d.vorm; geb = d.gebouwen.map((g,i)=>({...g,id:'v'+i})); nat = d.natuur; }
+else { vorm = maakEilandVorm(4242, 5); const sp = nieuwSpel(); geb = sp.gebouwen; nat = maakNatuur(vorm, new Set(geb.map(g=>g.q+','+g.r)), toeval(7)); }
+const e = new EilandBeeld(w, { vorm, natuur: nat, team: q.get("j") ? "red" : "blue" }); if (q.get("kaal")) e.groep.visible = false; if (q.get("geenzon")) w.zon.castShadow = false;
+for (const g of geb) e.zetGebouw(g);
+w.zetKust([...vorm.land.values()].map(h => ({ x: h.x, z: h.z })), { x: -40, z: -40, b: 80 });
+if (q.get('winter')) w.zetSeizoen(true);
+w.zetKijk(+(q.get("x")||0), +(q.get("z")||0), +(q.get("af") || 26), true);
+if (q.get("boven")) { w.kijk.hoek = 1.5; w.kijk.draai = 0; } setTimeout(() => document.title = "klaar", 2500);
+</script></body></html>

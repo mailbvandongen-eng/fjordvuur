@@ -1,0 +1,24 @@
+<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fjordvuur · assets</title>
+<link rel="icon" href="icon-64.png">
+<style>body{font-family:-apple-system,system-ui,sans-serif;margin:16px;background:#f4f1ea;color:#2a2119}@media(prefers-color-scheme:dark){body{background:#1c2126;color:#eef0f2}.k{background:#2a3138!important}}
+h1{margin:0 0 4px}.r{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.k{background:#fff;border-radius:12px;padding:8px;font-size:12px;line-height:1.35}.k canvas{width:100%;aspect-ratio:1;border-radius:8px;background:#cfe3ee}.n{font-weight:700;font-size:13px}.nieuw{color:#d98a18;font-weight:700}a{color:inherit}table{border-collapse:collapse;font-size:13px}td,th{padding:4px 8px;border-bottom:1px solid #8884;text-align:left}</style></head>
+<body><h1>Fjordvuur · assets</h1><p id="over"></p><div class="r" id="m"></div><h2>Geluiden</h2><table id="g"></table>
+<script type="module">
+import * as THREE from './lib/three.module.js'; import { GLTFLoader } from './lib/three-addons.js'; import { MeshoptDecoder } from './lib/meshopt_decoder.mjs';
+const c = await (await fetch('assets/catalogus.json')).json();
+document.getElementById('over').textContent = `${c.modellen.length} modellen, ${c.geluiden.length} geluiden · bijgewerkt ${c.gemaakt}`;
+const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(256, 256); r.outputColorSpace = THREE.SRGBColorSpace;
+const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); const atlas = await new THREE.TextureLoader().loadAsync('assets/beeld/hexagons_medieval.png'); atlas.flipY = false; atlas.colorSpace = THREE.SRGBColorSpace;
+for (const m of c.modellen) {
+  const d = document.createElement('div'); d.className = 'k'; const cv = document.createElement('canvas'); cv.width = cv.height = 256; d.append(cv);
+  d.insertAdjacentHTML('beforeend', `<div class="n">${m.naam} ${m.nieuw ? '<span class="nieuw">nieuw</span>' : ''}</div>${m.kB} kB · ${m.driehoeken} driehoeken${m.textuurPx ? ' · textuur ' + m.textuurPx + ' px' : ''}${m.bewegingen ? ' · ' + m.bewegingen + ' bewegingen' : ''}<br><a href="${m.url}">${m.bron}</a><br>${m.maker} · ${m.licentie}`);
+  document.getElementById('m').append(d);
+  const g = await l.loadAsync(m.bestand); const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x667755, 2.2)); const z = new THREE.DirectionalLight(0xffffff, 2); z.position.set(2, 4, 3); sc.add(z);
+  g.scene.traverse(o => { if (o.isMesh && !o.material.map && m.textuur) o.material = new THREE.MeshStandardMaterial({ map: atlas }); }); sc.add(g.scene);
+  const b = new THREE.Box3().setFromObject(g.scene), s = b.getSize(new THREE.Vector3()), mid = b.getCenter(new THREE.Vector3()), R = Math.max(s.x, s.y, s.z) || 1;
+  const cam = new THREE.PerspectiveCamera(35, 1, R / 100, R * 20); cam.position.copy(mid).add(new THREE.Vector3(R * 1.2, R * 0.9, R * 1.5)); cam.lookAt(mid);
+  r.render(sc, cam); cv.getContext('2d').drawImage(r.domElement, 0, 0);
+}
+document.getElementById('g').innerHTML = '<tr><th>naam</th><th>kB</th><th>titel</th><th>maker</th><th>licentie</th></tr>' + c.geluiden.map(g => `<tr><td><a href="${g.bestand}">${g.naam}</a></td><td>${g.kB}</td><td>${g.bron?.startsWith('http') ? `<a href="${g.bron}">${g.titel}</a>` : g.bron + ' · ' + (g.titel || '')}</td><td>${g.maker}</td><td>${g.licentie}</td></tr>`).join('');
+document.title += ' ✓';
+</script></body></html>

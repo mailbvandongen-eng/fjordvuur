@@ -1,0 +1,65 @@
+// Echte gebruikersroute in een browser (telefoonformaat): bouwen, ophalen, zeekaart, plunderen, raaf, bliksem, uitslag, herladen.
+// node tools/speel.cjs [uitmap]   (lokale server op poort 8792; DONKER=1 voor donkere modus)
+const { chromium, devices } = require('/root/tools/pw/node_modules/playwright-core');
+const url = process.env.URL || 'http://127.0.0.1:8792/'; const uit = process.argv[2] || '/tmp/fjord-test';
+require('fs').mkdirSync(uit, { recursive: true });
+const ok = (v, wat) => { if (!v) { console.log('FOUT:', wat); process.exitCode = 1; } else console.log('ok:', wat); };
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const ctx = await b.newContext({ ...devices[process.env.LIGGEND ? 'iPhone 13 landscape' : 'iPhone 13'], deviceScaleFactor: 1, colorScheme: process.env.DONKER ? 'dark' : 'light' });
+  const p = await ctx.newPage(); const fouten = [];
+  p.on('pageerror', e => fouten.push(e.message)); p.on('console', m => { if (m.type() === 'error') fouten.push(m.text().slice(0, 300)); });
+  p.on('response', r => { if (r.status() >= 400) fouten.push('MIST ' + r.url()); });
+  const foto = (n) => p.screenshot({ path: `${uit}/${n}.png` });
+  const tik = async (x, z) => { const s = await p.evaluate(([x, z]) => window.fjord.scherm(x, z), [x, z]); await p.mouse.click(s.x, s.y); };
+  const staat = () => p.evaluate(() => JSON.parse(JSON.stringify(window.fjord.staat)));
+  await p.goto(url); await p.waitForFunction(() => window.fjord?.klaar, null, { timeout: 120000 }); await p.evaluate(() => { window.fjord.snel = 4; });
+  await p.waitForTimeout(600); await foto('01-begin');
+  await p.click('#spelen'); await p.waitForTimeout(1000); await foto('02-thuis');
+  // 1. bouwen op een lege plek
+  let s = await staat(); ok(s.modus === 'thuis', 'thuis na spelen');
+  await tik(2, 1.7 * 2); await p.waitForTimeout(500); await foto('03-bouwblad');
+  ok(await p.isVisible('#blad'), 'bouwblad open');
+  const voor = s.spel.gebouwen.length;
+  await p.click('.kaartje[data-type="huis"]'); await p.waitForTimeout(800); await foto('04-steigers');
+  s = await staat(); ok(s.spel.gebouwen.length === voor + 1, 'huis gebouwd');
+  await p.waitForTimeout(3500); await foto('05-klaar');
+  // 2. gebouw openen (de hal)
+  await tik(0, 0); await p.waitForTimeout(500); await foto('06-hal'); ok(await p.isVisible('#opwaarderen'), 'hal-blad met opwaardeerknop');
+  await p.click('#bladDicht');
+  // 3. schip kiezen
+  // 4. zeekaart
+  await p.click('#naarZee'); await p.waitForTimeout(1500); await foto('07-kaart');
+  s = await staat(); ok(s.modus === 'kaart', 'op de zeekaart');
+  const e = await p.evaluate(() => { const e = window.fjord.w; return null; });
+  // tik op het eerste jarl-eiland
+  await tik(9 * Math.cos(-0.6), 9 * Math.sin(-0.6) * 0.8); await p.waitForTimeout(700); await foto('08-eilandblad');
+  ok(await p.isVisible('#plunder'), 'eilandblad met plunderknop');
+  await p.click('#plunder'); await p.waitForTimeout(1500); await foto('09-strijd');
+  s = await staat(); ok(s.modus === 'strijd', 'strijd begonnen');
+  // landen: tik in zee voor het dichtstbijzijnde strand aan de camerakant
+  const strand = s.strijd.stranden.sort((a, b) => b.z - a.z)[0];
+  await tik(strand.x, strand.z + 2.5); await p.waitForTimeout(400); await tik(strand.x + 1, strand.z + 2.5);
+  await p.waitForFunction(() => window.fjord.staat.strijd?.levend > 0, null, { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(800); await foto('10-geland');
+  s = await staat(); ok(s.strijd.levend > 0, 'krijgers aan land: ' + s.strijd.levend);
+  // raaf naar de hal
+  await tik(0, 0); await p.waitForTimeout(1500); await foto('11-raaf');
+  // bliksem op de dichtstbijzijnde toren
+  const toren = s.strijd.gebouwen.find(g => g.type === 'toren') || s.strijd.gebouwen[0];
+  await p.click('.kracht[data-k="bliksem"]'); await tik(toren.x, toren.z); await p.waitForTimeout(250); await foto('12-bliksem');
+  await p.waitForTimeout(6000); await foto('13-strijd');
+  await p.waitForFunction(() => window.fjord.staat.strijd?.uitslag, null, { timeout: 150000 }).catch(() => {});
+  await p.waitForTimeout(3200); await foto('14-uitslag');
+  s = await staat(); ok(s.strijd?.uitslag, 'uitslag: ' + JSON.stringify(s.strijd?.uitslag));
+  ok(await p.isVisible('#naarHuisNa'), 'knop naar huis');
+  await p.click('#naarHuisNa'); await p.waitForTimeout(1200); await foto('15-thuis-na');
+  s = await staat(); ok(s.modus === 'thuis', 'weer thuis'); const hout = s.spel.grond.hout;
+  // 5. herladen: alles bewaard
+  await p.reload(); await p.waitForFunction(() => window.fjord?.klaar, null, { timeout: 120000 });
+  s = await staat(); ok(s.spel.grond.hout === hout && s.spel.tochten === 1, 'bewaard na herladen');
+  // 6. menu en versie
+  await p.click('#spelen'); await p.click('#menuKnop'); await p.waitForTimeout(300); await foto('16-menu');
+  await p.click('#versieKnop2'); await p.waitForTimeout(300); await foto('17-wijzigingen'); await p.click('#tekstDicht'); await p.click('#menuVerder');
+  console.log('fouten:', fouten.length ? fouten : 'geen'); if (fouten.length) process.exitCode = 1;
+  await b.close();
+})();

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fjordvuur">
+<meta name="theme-color" content="#1d4f73">
+<title>Fjordvuur</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="64x64" href="icon-64.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="src/stijl.css?v=1.0.0-ab36cf9c">
+</head>
+<body>
+<div id="spel"></div>
+
+<!-- Bovenbalk: menu, grondstoffen, seizoen -->
+<div id="boven" class="verborgen">
+  <button id="menuKnop" class="rond" aria-label="Menu"></button>
+  <div id="grond">
+    <span class="gs" data-g="hout"><img alt=""><b>0</b></span>
+    <span class="gs" data-g="steen"><img alt=""><b>0</b></span>
+    <span class="gs" data-g="zilver"><img alt=""><b>0</b></span>
+  </div>
+  <div id="seizoen" class="rond klein" aria-label="Seizoen"></div>
+</div>
+
+<!-- Thuis: naar zee of verdedigen -->
+<div id="thuisKnoppen" class="verborgen">
+  <button id="naarZee" class="grootRond" aria-label="Zeekaart"><img alt=""></button>
+  <button id="verdedig" class="grootRond winter verborgen" aria-label="Verdedig je eiland"><img alt=""></button>
+</div>
+
+<!-- Zeekaart -->
+<div id="kaartKnoppen" class="verborgen">
+  <button id="naarHuis" class="grootRond" aria-label="Naar huis"><img alt=""></button>
+</div>
+
+<!-- Strijd -->
+<div id="strijdBoven" class="verborgen">
+  <div id="voortgang"><i></i></div>
+  <div id="buitTeller"></div>
+  <button id="terug" class="rond klein" aria-label="Terug naar huis"></button>
+</div>
+<div id="schepenBalk" class="verborgen"></div>
+<div id="krachten" class="verborgen">
+  <div id="gunst"><span class="ic"></span><b>0</b></div>
+</div>
+
+<!-- Onderblad: bouwen, gebouw, schip, eiland, uitslag -->
+<div id="blad" class="verborgen">
+  <button id="bladDicht" class="rond klein" aria-label="Sluiten"></button>
+  <div id="bladInhoud"></div>
+</div>
+
+<!-- Begin -->
+<div id="begin" class="scherm">
+  <div class="beginKaart">
+    <img id="beginIcoon" src="icon-192.png" alt="">
+    <h1>Fjordvuur</h1>
+    <div id="laden"><i></i></div>
+    <div id="beginKnoppen" class="verborgen">
+      <button class="knop groot" id="spelen">Spelen</button>
+    </div>
+    <button class="versie" id="versieKnop"></button>
+  </div>
+</div>
+
+<!-- Menu -->
+<div id="menu" class="scherm verborgen">
+  <div class="beginKaart">
+    <button class="knop update verborgen" id="bijwerken">Nieuwe versie · bijwerken</button>
+    <button class="knop" id="menuVerder">Verder</button>
+    <button class="knop" id="menuGeluid">Geluid uit</button>
+    <button class="knop" id="menuMakers">Makers</button>
+    <button class="knop zacht" id="menuOpnieuw">Opnieuw beginnen</button>
+    <button class="versie" id="versieKnop2"></button>
+  </div>
+</div>
+
+<!-- Wijzigingen en makers -->
+<div id="tekstVenster" class="scherm verborgen">
+  <div class="beginKaart tekst">
+    <div id="tekstInhoud"></div>
+    <label class="nietMeer verborgen" id="nietMeerRij"><input type="checkbox" id="nietMeer"> Niet meer tonen</label>
+    <button class="knop" id="tekstDicht">Sluiten</button>
+  </div>
+</div>
+
+<!-- versie -->
+<script type="importmap">{"imports":{"./src/data.js":"./src/data.js?v=1.0.0-ab36cf9c","./src/eilandbeeld.js":"./src/eilandbeeld.js?v=1.0.0-ab36cf9c","./src/geluid.js":"./src/geluid.js?v=1.0.0-ab36cf9c","./src/main.js":"./src/main.js?v=1.0.0-ab36cf9c","./src/regels.js":"./src/regels.js?v=1.0.0-ab36cf9c","./src/strijdbeeld.js":"./src/strijdbeeld.js?v=1.0.0-ab36cf9c","./src/versies.js":"./src/versies.js?v=1.0.0-ab36cf9c","./src/wereld.js":"./src/wereld.js?v=1.0.0-ab36cf9c","./lib/meshopt_decoder.mjs":"./lib/meshopt_decoder.mjs?v=1.0.0-ab36cf9c","./lib/three-addons.js":"./lib/three-addons.js?v=1.0.0-ab36cf9c","./lib/three.module.js":"./lib/three.module.js?v=1.0.0-ab36cf9c"}}</script>
+<script type="module" src="./src/main.js?v=1.0.0-ab36cf9c"></script>
+<!-- /versie -->
+</body>
+</html>

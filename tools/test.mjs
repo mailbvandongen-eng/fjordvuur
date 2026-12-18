@@ -1,0 +1,129 @@
+// Tests voor de spelregels (zonder browser): node tools/test.mjs
+import { GEBOUWEN, AANTAL, KRIJGERS, eilandLijst, zichtbaar, kosten, hexNaarXZ, xzNaarHex, RICHTINGEN, sleutel, schepenVoor } from '../src/data.js';
+import {
+  maakEilandVorm, maakVijandEiland, nieuwSpel, magBouwen, bouw, opwaarderen, magOpwaarderen, klaarLigt, verzamel, halNiveau, smidseOp,
+  strijdTegen, strijdThuis, speelStrijdDoor, naTocht, naWinter, winterAanvaller, opLand, THUIS_ZAAD, THUIS_STRAAL, Strijd, krijgersInSchip, voegToe, opslagMax,
+} from '../src/regels.js';
+
+let fout = 0, n = 0;
+const ok = (v, wat) => { n++; if (!v) { fout++; console.log('FOUT:', wat); } };
+
+// hex-rekenwerk
+for (let q = -6; q <= 6; q++) for (let r = -6; r <= 6; r++) { const { x, z } = hexNaarXZ(q, r); const h = xzNaarHex(x + 0.3, z - 0.3); ok(h.q === q && h.r === r, `hex terug ${q},${r}`); }
+for (const [dq, dr] of RICHTINGEN) { const { x, z } = hexNaarXZ(dq, dr); ok(Math.abs(Math.hypot(x, z) - 2) < 1e-9, 'buur op afstand 2'); }
+
+// eilanden: vast, zonder losse stukjes, met stranden
+const thuis = maakEilandVorm(THUIS_ZAAD, THUIS_STRAAL);
+ok(thuis.land.size > 50 && thuis.binnen.length > 25, 'thuiseiland groot genoeg: ' + thuis.land.size);
+ok(JSON.stringify([...maakEilandVorm(THUIS_ZAAD, THUIS_STRAAL).land.keys()]) === JSON.stringify([...thuis.land.keys()]), 'zelfde zaad, zelfde eiland');
+for (const h of thuis.land.values()) ok(RICHTINGEN.filter(([dq, dr]) => thuis.land.has(sleutel(h.q + dq, h.r + dr))).length >= 3 || h.q === 0 && h.r === 0, 'geen spitse punten ' + h.q + ',' + h.r);
+ok(opLand(thuis, 0, 0) && !opLand(thuis, 40, 40), 'opLand');
+
+// begin: alle startgebouwen op binnenland, en er valt iets te bouwen
+const spel = nieuwSpel(0);
+for (const g of spel.gebouwen) ok(thuis.land.get(sleutel(g.q, g.r)) && !thuis.land.get(sleutel(g.q, g.r)).kust, 'startgebouw op binnenland: ' + g.type);
+ok(Object.keys(AANTAL).some(t => t !== 'hal' && AANTAL[t][1] > spel.gebouwen.filter(g => g.type === t).length), 'bij het begin valt er iets te bouwen');
+ok(spel.schepen.length === schepenVoor(1), 'schepen bij begin');
+
+// bouwen
+const vrij = thuis.binnen.find(h => !spel.gebouwen.some(g => g.q === h.q && g.r === h.r));
+ok(magBouwen(spel, thuis, 'huis', vrij.q, vrij.r) === null, 'mag een huis bouwen');
+ok(magBouwen(spel, thuis, 'huis', 0, 0) === 'plek', 'niet op de hal bouwen');
+const kust = [...thuis.land.values()].find(h => h.kust); ok(magBouwen(spel, thuis, 'huis', kust.q, kust.r) === 'plek', 'niet op het strand bouwen');
+ok(magBouwen(spel, thuis, 'smidse', vrij.q, vrij.r) === 'aantal', 'smidse pas bij hal 2');
+const hout0 = spel.grond.hout; const r1 = bouw(spel, thuis, 'huis', vrij.q, vrij.r, 1000);
+ok(r1.gebouw && spel.grond.hout === hout0 - kosten('huis', 1).hout, 'bouwen kost hout');
+// opwaarderen: niet boven de hal
+const zag = spel.gebouwen.find(g => g.type === 'zagerij');
+spel.grond = { hout: 99999, steen: 99999, zilver: 99999 };
+ok(magOpwaarderen(spel, zag) === 'hal', 'niet hoger dan de hal');
+const hal = spel.gebouwen.find(g => g.type === 'hal');
+ok(opwaarderen(spel, hal, 2000).ok && halNiveau(spel) === 2, 'hal naar 2');
+ok(spel.schepen.length === schepenVoor(2), 'schepen bij hal 2');
+ok(opwaarderen(spel, zag, 3000).ok && zag.niveau === 2, 'zagerij naar 2');
+spel.grond = { hout: 10, steen: 10, zilver: 10 }; ok(magOpwaarderen(spel, hal) === 'geld', 'te weinig geld');
+
+// grondstoffen: groeien met de tijd, met een maximum, en ophalen
+const z = { type: 'zagerij', niveau: 1, sinds: 0, bouwTot: 0 };
+ok(klaarLigt(z, 0) === 0 && klaarLigt(z, 60000) > 0, 'zagerij maakt hout');
+ok(klaarLigt(z, 1e9) === klaarLigt(z, 2e9), 'opslag van een gebouw is begrensd');
+const sp2 = nieuwSpel(0); const z2 = sp2.gebouwen.find(g => g.type === 'zagerij'); const voor = sp2.grond.hout;
+const v = verzamel(sp2, z2, 10 * 60000); ok(v && sp2.grond.hout === voor + v.n && z2.sinds === 10 * 60000, 'ophalen');
+voegToe(sp2, { hout: 1e9 }); ok(sp2.grond.hout === opslagMax(sp2).hout, 'opslag van de hal is begrensd');
+// tijdens het bouwen maakt een gebouw niets
+ok(klaarLigt({ type: 'zagerij', niveau: 1, sinds: 0, bouwTot: 60000 }, 60000) === 0, 'niets tijdens bouwen');
+
+// smidse
+const sp3 = nieuwSpel(0); sp3.grond = { hout: 1e5, steen: 1e5, zilver: 1e5 };
+ok(smidseOp(sp3, 'berserker').fout === 'smidse', 'zonder smidse niet sterker');
+sp3.gebouwen.push({ id: 's', type: 'smidse', niveau: 1, q: 9, r: 9, sinds: 0, bouwTot: 0 });
+ok(smidseOp(sp3, 'berserker').ok && sp3.smidse.berserker === 1, 'smidse maakt sterker');
+ok(smidseOp(sp3, 'berserker').fout === 'niveau', 'smidse-niveau begrenst');
+
+// zeekaart
+const eil = eilandLijst();
+ok(eil.length === 13 && new Set(eil.map(e => e.id)).size === 13, '13 eilanden');
+const zicht0 = zichtbaar(eil, {}); ok(zicht0.has('j0') && zicht0.has('j1') && !zicht0.has('j2') && zicht0.has('k0'), 'eerst twee jarls en een klooster');
+ok(zichtbaar(eil, { j0: 1 }).has('j2'), 'na winst verschijnt de volgende');
+for (const a of eil) for (const b of eil) if (a !== b) ok(Math.hypot(a.x - b.x, a.z - b.z) > 6.5, `eilanden niet over elkaar: ${a.id} ${b.id}`);
+for (const e of eil) ok(Math.hypot(e.x, e.z) > 8, 'niet over het eigen eiland: ' + e.id);
+
+// vijandelijke eilanden: hoofdgebouw in het midden, alles op binnenland, niets dubbel
+for (const e of eil) {
+  const d = maakVijandEiland(e);
+  ok(d.gebouwen.filter(g => g.hoofd).length === 1, 'één hoofdgebouw ' + e.id);
+  ok(new Set(d.gebouwen.map(g => g.q + ',' + g.r)).size === d.gebouwen.length, 'geen dubbele plekken ' + e.id);
+  for (const g of d.gebouwen) ok(d.vorm.land.get(sleutel(g.q, g.r)) && !d.vorm.land.get(sleutel(g.q, g.r)).kust, `gebouw op binnenland ${e.id} ${g.type}`);
+  for (const nat of d.natuur) ok(!d.gebouwen.some(g => g.q === nat.q && g.r === nat.r), 'geen boom in een gebouw');
+  ok(d.vorm.land.size < 130, 'eiland niet te groot ' + e.id);
+}
+const sterker = eil.filter(e => e.soort === 'jarl').map(e => maakVijandEiland(e).gebouwen.filter(g => GEBOUWEN[g.type].verdediging && !g.hoofd).length);
+ok(sterker.every((v, i) => i === 0 || v >= sterker[i - 1]), 'jarls worden steeds sterker: ' + sterker.join(','));
+
+// de strijd
+{
+  const e = eil[0], d = maakVijandEiland(e), sp = nieuwSpel(0);
+  const st = strijdTegen(sp, e, d);
+  ok(st.schepen.length === 2 && st.schepen[0].aantal === krijgersInSchip(sp, 'berserker'), 'vloot klaar');
+  ok(st.land(0, 0, 40) && !st.land(0, 0, 40), 'een schip landt maar één keer');
+  for (let i = 0; i < 30; i++) st.stap(0.1);
+  ok(st.krijgers.length === st.schepen[0].aantal, 'krijgers aan land');
+  for (const k of st.krijgers) ok(opLand(d.vorm, k.x, k.z), 'krijgers staan op land');
+  // raaf: krijgers gaan naar het gebouw
+  const doel = st.gebouwen.find(g => !g.hoofd); st.stuurRaaf(doel.x, doel.z);
+  ok(st.krijgers.every(k => k.doel === doel), 'raaf stuurt naar gebouw');
+  // bliksem kost gunst en doet schade
+  const g0 = st.gunst, hp0 = doel.hp; ok(st.kracht('bliksem', doel.x, doel.z) && st.gunst === g0 - 3 && doel.hp < hp0, 'bliksem');
+  ok(st.krachtPrijs.bliksem === 4, 'bliksem wordt duurder');
+  st.gunst = 0; ok(!st.kracht('mist', 0, 0), 'zonder gunst geen kracht');
+  // hele strijd: krijgers blijven op land, de strijd eindigt
+  const st2 = strijdTegen(sp, e, d); const u = speelStrijdDoor(st2);
+  ok(u && u.gewonnen, 'eerste jarl is te verslaan met het begin-leger');
+  for (const k of st2.krijgers) ok(opLand(d.vorm, k.x, k.z), 'nooit in het water');
+  ok(st2.buit.hout > 0, 'buit van gevallen gebouwen');
+  // hoofdgebouw valt: alles valt
+  ok(st2.gebouwen.every(g => g.weg), 'na de hal valt alles');
+}
+// vastlopen: krijgers mogen nooit tot het einde vastzitten (alle eilanden, sterk leger)
+for (const e of eil) {
+  const d = maakVijandEiland(e), sp = nieuwSpel(0);
+  sp.gebouwen.find(g => g.type === 'hal').niveau = 5; sp.schepen = ['berserker', 'schildmaagd', 'volva', 'bijlwerper'];
+  for (const k in sp.smidse) sp.smidse[k] = 4; for (let i = 0; i < 6; i++) sp.gebouwen.push({ type: 'huis', q: 20, r: i, niveau: 1 });
+  sp.gebouwen.push({ type: 'bron', niveau: 5, q: 20, r: 9 });
+  const st = strijdTegen(sp, e, d); const u = speelStrijdDoor(st);
+  ok(u.tijd < st.maxTijd - 1, `${e.id}: niet vastgelopen (${u.tijd.toFixed(0)} s)`);
+  ok(u.gewonnen, `${e.id}: te verslaan met een volledig leger`);
+}
+// winter
+{
+  const sp = nieuwSpel(0);
+  for (let i = 0; i < 3; i++) naTocht(sp, eil[0], true);
+  ok(sp.seizoen === 'winter' && sp.tochten === 0, 'na drie tochten winter');
+  const a = winterAanvaller(sp); ok(a.groepen.length >= 2, 'winteraanvaller heeft schepen');
+  const st = strijdThuis(sp, thuis, a); ok(!st.aanval && st.gebouwen.length === sp.gebouwen.length, 'verdediging op eigen eiland');
+  const u = speelStrijdDoor(st); ok(u, 'verdediging eindigt');
+  ok(st.krachtPrijs.bliksem >= 3, 'bliksem in de winter');
+  naWinter(sp, true); ok(sp.seizoen === 'zomer' && sp.winters === 1, 'na de winter weer zomer');
+}
+
+console.log(`${n - fout}/${n} goed`); if (fout) process.exit(1);
