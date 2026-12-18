@@ -1,5 +1,13 @@
 # Fjordvuur — wijzigingen
 
+## 1.3.0 — 19 december 2026
+- Bob: "Steengroeve en hout zijn resources, niet iets dat je kunt bouwen." Bos (`zagerij`, model `trees_A_large`) en steengroeve (`groeve`, model `mountain_B_grass` op 0,55) zijn nu natuur (`natuur: true` in `src/data.js`): niet in het bouwmenu (`BOUWBAAR`), `magBouwen` geeft `'natuur'`, geen teamkleur. Interne namen blijven voor oude spellen.
+- Natuur komt vanzelf: `natuurAanvullen` (src/regels.js) vult bij openen en na een grotere mede-hal aan tot `AANTAL` (vrije binnentegels, liefst aan de rand, vast zaad).
+- Verbeteren = meer werklui: geen steigers of bouwtijd; vanaf niveau 3 twee werklui per plek. Houthakkers hakken in het bos en brengen stammen naar de mede-hal (net als steen).
+- Strijd: natuur is geen doelwit (ook niet in de winter). Buit ligt in gebouwen die maken of bewaren (`buitSoorten`: hal, huis, markt, klooster). Vijandelijke eilanden krijgen bij elk bos en elke groeve een voorraadhuis; vijandelijke mede-hal hp 4200 → 4100 zodat de sterkste jarl net te verslaan blijft (simulatie liet 70 van 12.751 hp over).
+- Level 1 is nu "Bouw een tweede woonhuis"; level 2 "Haal 300 hout op uit het bos".
+- Tests: 913/913 (`tools/test.mjs`, nieuw blok natuur), `tools/speel.cjs` licht en donker zonder fouten (controleert ook dat bos en groeve niet in het bouwmenu staan).
+
 ## 1.2.0 — 18 december 2026
 - Introfilmpje (17 s, camera over de fjord, drie langschepen, titel; overslaan en terugkijken).
 - 15 levels met doel, voortgang en beloning (`LEVELS` in data.js, `levelStand`/`levelGehaald` in regels.js); oude opslag krijgt levels erbij.

@@ -1,6 +1,6 @@
 // Spelregels zonder beeld: eilanden maken, bouwen, grondstoffen, de strijd. Draait ook in node (tools/test.mjs).
 import {
-  LEVELS, GEBOUWEN, AANTAL, KRIJGERS, KRACHTEN, RICHTINGEN, MAX_NIVEAU, SMIDSE_GROEI, TOCHTEN_PER_ZOMER,
+  LEVELS, GEBOUWEN, AANTAL, NATUUR, KRIJGERS, KRACHTEN, RICHTINGEN, MAX_NIVEAU, SMIDSE_GROEI, TOCHTEN_PER_ZOMER,
   hexNaarXZ, xzNaarHex, sleutel, hexAfstand, kosten, hpVan, schadeVan, opbrengst, OPSLAG_MIN, schepenVoor, ruimtePerSchip, startGunst, smidseKosten, buit, eilandLijst,
 } from './data.js';
 
@@ -73,8 +73,9 @@ export function maakVijandEiland(eiland) {
     for (let i = 0; i < wachten; i++) plaats('wacht', tl, 'midden');
     for (let i = 0; i < werpen; i++) plaats('werp', tl, 'midden');
     for (let i = 0; i < torens; i++) plaats('toren', tl, 'rand');
-    for (let i = 0; i < 1 + Math.floor(s / 3); i++) plaats('zagerij', tl, 'rand');
-    for (let i = 0; i < 1 + Math.floor(s / 4); i++) plaats('groeve', tl, 'rand');
+    // bos en steengroeve zijn natuur (geen doelwit); de opbrengst ligt in een voorraadhuis ernaast, dat wel geplunderd wordt
+    for (let i = 0; i < 1 + Math.floor(s / 3); i++) { plaats('zagerij', tl, 'rand'); plaats('huis', tl, 'rand'); }
+    for (let i = 0; i < 1 + Math.floor(s / 4); i++) { plaats('groeve', tl, 'rand'); plaats('huis', tl, 'rand'); }
     if (s >= 2) plaats('markt', tl, 'midden');
     for (let i = 0; i < 2 + Math.floor(s / 2); i++) plaats('huis', tl, 'rand');
     if (s >= 4) plaats('smidse', tl, 'midden');
@@ -121,11 +122,26 @@ export function voegToe(spel, erbij) {
 }
 // Mag hier gebouwd worden?
 export function magBouwen(spel, vorm, type, q, r) {
+  if (GEBOUWEN[type]?.natuur) return 'natuur';
   const h = vorm.land.get(sleutel(q, r)); if (!h || h.kust) return 'plek';
   if (spel.gebouwen.some(g => g.q === q && g.r === r)) return 'plek';
   if (aantalVan(spel, type) >= (AANTAL[type]?.[halNiveau(spel)] ?? 0)) return 'aantal';
   if (!kanBetalen(spel, kosten(type, 1))) return 'geld';
   return null;
+}
+// Bos en steengroeve komen vanzelf: per niveau van de mede-hal liggen er zoveel als AANTAL zegt.
+// Nieuwe plekken op een vrije binnentegel, liefst aan de rand van het dorp. Vast zaad: steeds dezelfde plekken.
+export function natuurAanvullen(spel, vorm, nu = Date.now()) {
+  const erbij = [], h = halNiveau(spel), rnd = toeval(THUIS_ZAAD + 17);
+  const bezet = new Set(spel.gebouwen.map(g => sleutel(g.q, g.r)));
+  const vrij = vorm.binnen.filter(t => !bezet.has(sleutel(t.q, t.r)) && hexAfstand(t, { q: 0, r: 0 }) >= 2)
+    .map(t => ({ t, v: hexAfstand(t, { q: 0, r: 0 }) + rnd() * 1.5 })).sort((a, b) => b.v - a.v).map(x => x.t);
+  for (const type of NATUUR) while (aantalVan(spel, type) < (AANTAL[type]?.[h] ?? 0) && vrij.length) {
+    const t = vrij.shift();
+    const g = { id: type + t.q + '_' + t.r, type, niveau: 1, q: t.q, r: t.r, sinds: nu, bouwTot: 0 };
+    spel.gebouwen.push(g); erbij.push(g);
+  }
+  return erbij;
 }
 export function bouw(spel, vorm, type, q, r, nu = Date.now(), bouwtijd = 3.2) {
   const fout = magBouwen(spel, vorm, type, q, r); if (fout) return { fout };
@@ -142,7 +158,7 @@ export function magOpwaarderen(spel, g) {
 export function opwaarderen(spel, g, nu = Date.now(), bouwtijd = 3.2) {
   const fout = magOpwaarderen(spel, g); if (fout) return { fout };
   verzamel(spel, g, nu); // eerst ophalen wat er klaar ligt
-  betaal(spel, kosten(g.type, g.niveau + 1)); g.niveau++; g.bouwTot = nu + bouwtijd * 1000;
+  betaal(spel, kosten(g.type, g.niveau + 1)); g.niveau++; g.bouwTot = nu + (GEBOUWEN[g.type].natuur ? 0 : bouwtijd * 1000); // natuur: meer werklui, geen steigers
   if (g.type === 'hal') { while (spel.schepen.length < schepenVoor(g.niveau)) spel.schepen.push('berserker'); }
   return { ok: true };
 }
@@ -192,13 +208,15 @@ export function winterAanvaller(spel) {
 }
 
 // ---------- de strijd ----------
+// Waar ligt buit? Bij gebouwen die iets maken of bewaren; natuur (bos, steengroeve) levert geen buit bij het plunderen.
+export const buitSoorten = (type) => { const d = GEBOUWEN[type]; if (d.natuur) return []; return [...new Set([...(d.bewaart || []), ...(d.maakt ? [d.maakt] : [])])]; };
 // Eén klasse voor aanvallen (jij landt op hun eiland) en verdedigen (zij landen op het jouwe).
 let volgId = 1;
 export class Strijd {
   // opties: { vorm, gebouwen:[{type,niveau,q,r,hoofd}], schepen:[{soort,aantal,niveau}], gunst, aanval:true|false, zaad }
   constructor({ vorm, gebouwen, schepen, gunst = 8, aanval = true, zaad = 1, maxTijd = 180 }) {
     this.vorm = vorm; this.aanval = aanval; this.rnd = toeval(zaad); this.maxTijd = maxTijd;
-    this.gebouwen = gebouwen.map(g => {
+    this.gebouwen = gebouwen.filter(g => !GEBOUWEN[g.type].natuur).map(g => { // bos en steengroeve zijn natuur: geen doelwit
       const { x, z } = hexNaarXZ(g.q, g.r), d = GEBOUWEN[g.type];
       return { ...g, id: volgId++, beeldId: g.beeldId ?? g.id, x, z, hp: hpVan(g.type, g.niveau), max: hpVan(g.type, g.niveau), straal: d.straal, def: d.verdediging, wacht: 0.5 + this.rnd(), doel: null, weg: false };
     });
@@ -258,8 +276,7 @@ export class Strijd {
   valt(g) {
     if (g.weg) return; g.weg = true; g.hp = 0; this.gevallen++;
     if (this.aanval) this.gunst += 1;
-    const maakt = GEBOUWEN[g.type].maakt;
-    if (maakt && this.aanval && this.buitPerGebouw) { const n = this.buitPerGebouw[maakt]; this.buit[maakt] += n; this.ev.push({ t: 'buit', soort: maakt, n, x: g.x, z: g.z }); }
+    if (this.aanval && this.buitPerGebouw) for (const soort of buitSoorten(g.type)) { const n = this.buitPerGebouw[soort]; if (!n) continue; this.buit[soort] += n; this.ev.push({ t: 'buit', soort, n, x: g.x, z: g.z }); }
     this.ev.push({ t: 'valt', id: g.id, x: g.x, z: g.z });
     if (g === this.hoofd || g.hoofd) {
       // het hoofdgebouw valt: alles valt
@@ -431,7 +448,7 @@ export function strijdTegen(spel, eiland, eilandData) {
   const b = buit(eiland), herh = spel.verslagen[eiland.id] ? 0.35 : 1;
   st.totaleBuit = Object.fromEntries(Object.entries(b).map(([k, v]) => [k, Math.round(v * herh)]));
   const per = { hout: 0, steen: 0, zilver: 0 }; const n = { hout: 0, steen: 0, zilver: 0 };
-  for (const g of eilandData.gebouwen) { const m = GEBOUWEN[g.type].maakt; if (m) n[m]++; }
+  for (const g of eilandData.gebouwen) for (const soort of buitSoorten(g.type)) n[soort]++;
   for (const k of Object.keys(per)) per[k] = n[k] ? Math.round(st.totaleBuit[k] * 0.4 / n[k]) : 0;
   st.buitPerGebouw = per;
   return st;

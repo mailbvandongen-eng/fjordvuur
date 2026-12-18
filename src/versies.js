@@ -1,6 +1,15 @@
 // Eén vaste plek voor het versienummer. Bovenaan de nieuwste. Korte uitleg in gewone taal.
 export const VERSIES = [
   {
+    versie: '1.3.0', datum: '19 december 2026',
+    tekst: [
+      'Bos en steengroeve horen bij het eiland. Je bouwt ze niet meer: er komen er vanzelf meer bij als je mede-hal groeit.',
+      'Verbeter een bos of steengroeve en er gaan meer werklui aan de slag. Houthakkers hakken in het bos en brengen de stammen naar de mede-hal.',
+      'Bij het plunderen ligt de buit in de mede-hal, de huizen en de markt. Bossen en steengroeves van een jarl blijven staan.',
+      'Je eerste doel is nu een tweede woonhuis.',
+    ],
+  },
+  {
     versie: '1.2.0', datum: '18 december 2026',
     tekst: [
       'Nieuw: een introfilmpje. Je vloot vaart door de fjord naar huis. Overslaan kan, terugkijken via het menu.',

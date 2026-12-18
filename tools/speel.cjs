@@ -24,14 +24,18 @@ const ok = (v, wat) => { if (!v) { console.log('FOUT:', wat); process.exitCode =
   let s = await staat(); ok(s.modus === 'thuis', 'thuis na spelen');
   await tik(2, 1.7 * 2); await p.waitForTimeout(500); await foto('03-bouwblad');
   ok(await p.isVisible('#blad'), 'bouwblad open');
+  ok(await p.locator('.kaartje[data-type="zagerij"], .kaartje[data-type="groeve"]').count() === 0, 'bos en steengroeve staan niet in het bouwmenu');
   const voor = s.spel.gebouwen.length;
   await p.click('.kaartje[data-type="huis"]'); await p.waitForTimeout(800); await foto('04-steigers');
   s = await staat(); ok(s.spel.gebouwen.length === voor + 1, 'huis gebouwd');
-  // level 1: tweede zagerij → feestje
-  await tik(-2, 1.7 * -2); await p.waitForTimeout(500); await p.click('.kaartje[data-type="zagerij"]'); await p.waitForTimeout(4500);
+  // level 1: tweede woonhuis → feestje
+  await p.waitForTimeout(4500);
   await p.waitForSelector('#levelVerder', { timeout: 8000 }).catch(() => {}); await foto('04b-level-gehaald');
   ok(await p.isVisible('#levelVerder'), 'level 1 gehaald'); await p.click('#levelVerder'); await p.waitForTimeout(500); await foto('04c-level2'); await p.click('#levelOk');
   s = await staat(); ok(s.spel.level === 1, 'nu level 2');
+  // bos: natuur, met eigen blad (verbeteren = meer werklui)
+  ok(s.spel.gebouwen.filter(g => g.type === 'zagerij').length >= 2 && s.spel.gebouwen.filter(g => g.type === 'groeve').length >= 2, 'twee bossen en twee steengroeves vanzelf');
+  await foto('04d-dorp-met-bos');
   await p.waitForTimeout(3500); await foto('05-klaar');
   // 2. gebouw openen (de hal)
   await tik(0, 0); await p.waitForTimeout(500); await foto('06-hal'); ok(await p.isVisible('#opwaarderen'), 'hal-blad met opwaardeerknop');

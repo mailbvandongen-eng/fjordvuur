@@ -8,6 +8,7 @@ Volg de standaard werkwijze in `/root/.claude/CLAUDE.md`. Aanvullend voor dit sp
 - **Testen voor live:** `node tools/test.mjs`, dan met lokale server op poort 8792 `node tools/speel.cjs` en `node tools/winter.cjs` (schermafbeeldingen in /tmp/fjord-test zelf bekijken: licht, donker, staand, liggend).
 - **Balans:** `tools/test.mjs` speelt elk eiland door met een volledig leger (mag niet vastlopen) en het eerste eiland met het beginleger (moet winbaar zijn).
 - **Beeld:** alleen echte modellen (KayKit, Quaternius, Poly Pizza) en echte geluiden (Freesound, Kenney). Eerst in `assets/catalogus.json` (`node tools/assets.mjs`, `assets.html`), dan in het spel. Bron, maker en licentie in README én in het Makers-scherm.
+- **Bos en steengroeve zijn natuur** (Bob 19-12-2026): nooit bouwbaar; ze komen vanzelf met de mede-hal (`natuurAanvullen`), verbeteren = meer werklui, geen doelwit in een strijd. Buit ligt in hal, huizen en markt.
 - **Zee:** de zee ligt op y = -0.13. Het water in de kusttegels wordt niet getekend (`tegelMat`, `zonderWater`), anders zie je randjes door de golven.
 - **Teksten:** geen uitleg of meldingen in beeld tijdens het spelen zonder akkoord van Bob. Knoppen met plaatjes van echte modellen.
 - **Publiceren:** push naar `main` → GitHub Pages. bobvindt.nl/fjordvuur/ gaat via de router in `/root/apps/bobvindt`.

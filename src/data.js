@@ -21,20 +21,23 @@ export const sleutel = (q, r) => q + ',' + r;
 // Gebouwen. hp en schade groeien per niveau met GROEI.
 export const GROEI = 1.32;
 export const GEBOUWEN = {
-  hal:      { naam: 'Mede-hal', model: 'tavern', hp: 4200, straal: 0.95, schaal: 1.45, verdediging: { bereik: 5, schade: 16, tussen: 0.7, soort: 'pijl' }, kosten: { hout: 300, steen: 200, zilver: 250 } },
-  zagerij:  { naam: 'Houtzagerij', model: 'lumbermill', hp: 760, straal: 0.8, schaal: 1.05, maakt: 'hout', kosten: { hout: 60, steen: 40 } },
-  groeve:   { naam: 'Steengroeve', model: 'mine', hp: 840, straal: 0.85, schaal: 1.0, maakt: 'steen', kosten: { hout: 90, steen: 20 } },
+  hal:      { naam: 'Mede-hal', model: 'tavern', bewaart: ['hout', 'steen', 'zilver'], hp: 4100, straal: 0.95, schaal: 1.45, verdediging: { bereik: 5, schade: 16, tussen: 0.7, soort: 'pijl' }, kosten: { hout: 300, steen: 200, zilver: 250 } },
+  // Bos en steengroeve zijn natuur (Bob 19-12-2026): ze liggen op het eiland, je bouwt ze niet. Verbeteren = meer werklui.
+  // Interne namen 'zagerij' en 'groeve' blijven, zodat opgeslagen spellen gewoon doorlopen.
+  zagerij:  { naam: 'Bos', model: 'trees_A_large', natuur: true, hp: 760, straal: 0.8, schaal: 1.0, maakt: 'hout', kosten: { hout: 60, steen: 40 } },
+  groeve:   { naam: 'Steengroeve', model: 'mountain_B_grass', natuur: true, hp: 840, straal: 0.85, schaal: 0.55, maakt: 'steen', kosten: { hout: 90, steen: 20 } },
   markt:    { naam: 'Markt', model: 'market', hp: 840, straal: 0.85, schaal: 0.95, maakt: 'zilver', kosten: { hout: 120, steen: 80 } },
-  huis:     { naam: 'Woonhuis', model: 'home_A', hp: 600, straal: 0.6, schaal: 1.25, kosten: { hout: 100, steen: 50 } },
+  huis:     { naam: 'Woonhuis', model: 'home_A', bewaart: ['hout', 'steen'], hp: 600, straal: 0.6, schaal: 1.25, kosten: { hout: 100, steen: 50 } },
   smidse:   { naam: 'Smidse', model: 'blacksmith', hp: 900, straal: 0.75, schaal: 1.05, kosten: { hout: 160, steen: 160 } },
   bron:     { naam: 'Mímirs bron', model: 'well', hp: 700, straal: 0.55, schaal: 1.5, kosten: { hout: 80, steen: 140, zilver: 60 } },
   toren:    { naam: 'Uitkijktoren', model: 'tower_A', hp: 960, straal: 0.55, schaal: 1.0, verdediging: { bereik: 6.5, schade: 22, tussen: 1.0, soort: 'pijl' }, kosten: { hout: 140, steen: 90 } },
   werp:     { naam: 'Werptoren', model: 'tower_catapult', hp: 1120, straal: 0.6, schaal: 1.05, verdediging: { bereik: 8.5, min: 2.4, schade: 55, tussen: 3.2, plons: 1.35, soort: 'steen' }, kosten: { hout: 180, steen: 220 } },
   wacht:    { naam: 'Wachthuis', model: 'barracks', hp: 2000, straal: 0.95, schaal: 0.92, verdediging: { bereik: 4.2, schade: 9, tussen: 0.45, soort: 'pijl' }, kosten: { hout: 260, steen: 300 } },
-  klooster: { naam: 'Klooster', model: 'church', hp: 1200, straal: 0.7, schaal: 1.25, alleenVijand: true },
+  klooster: { naam: 'Klooster', model: 'church', bewaart: ['hout', 'steen', 'zilver'], hp: 1200, straal: 0.7, schaal: 1.25, alleenVijand: true },
   molen:    { naam: 'Molen', model: 'windmill', hp: 640, straal: 0.7, schaal: 1.1, alleenVijand: true },
 };
-// Hoeveel van elk gebouw mag er staan, per niveau van de mede-hal (index 1..5)
+// Hoeveel van elk gebouw mag er staan, per niveau van de mede-hal (index 1..5).
+// Voor bos en steengroeve: hoeveel plekken er op het eiland vrijkomen (vanzelf, zie natuurAanvullen).
 export const AANTAL = {
   hal:     [0, 1, 1, 1, 1, 1],
   zagerij: [0, 2, 2, 3, 3, 4],
@@ -47,7 +50,8 @@ export const AANTAL = {
   werp:    [0, 0, 1, 1, 2, 2],
   wacht:   [0, 0, 0, 1, 1, 2],
 };
-export const BOUWBAAR = Object.keys(AANTAL).filter(t => t !== 'hal');
+export const BOUWBAAR = Object.keys(AANTAL).filter(t => t !== 'hal' && !GEBOUWEN[t].natuur);
+export const NATUUR = Object.keys(AANTAL).filter(t => GEBOUWEN[t].natuur);
 export const BOUWTIJD = 3.2; // seconden: steigers en hamers, geen wachttijd om te kopen
 
 export function kosten(type, niveau) { // kosten om naar dit niveau te gaan (1 = nieuw bouwen)
@@ -113,8 +117,8 @@ const verslagen = (s, ids) => ids.filter(id => s.verslagen[id]).length;
 const telType = (s, t, niv = 1) => s.gebouwen.filter(g => g.type === t && g.niveau >= niv && !(g.bouwTot > Date.now())).length;
 const hal = (s) => (s.gebouwen.find(g => g.type === 'hal') || { niveau: 1 }).niveau;
 export const LEVELS = [
-  { naam: 'Het eerste dorp', doel: 'Bouw een tweede houtzagerij', beeld: 'g_zagerij', tel: s => [Math.min(2, telType(s, 'zagerij')), 2], beloning: { steen: 150 } },
-  { naam: 'Hout voor de winter', doel: 'Haal 300 hout op bij je zagerijen', beeld: 'hout', tel: s => [Math.min(300, s.stats?.hout || 0), 300], beloning: { zilver: 100 } },
+  { naam: 'Het eerste dorp', doel: 'Bouw een tweede woonhuis', beeld: 'g_huis', tel: s => [Math.min(2, telType(s, 'huis')), 2], beloning: { steen: 150 } },
+  { naam: 'Hout voor de winter', doel: 'Haal 300 hout op uit het bos', beeld: 'hout', tel: s => [Math.min(300, s.stats?.hout || 0), 300], beloning: { zilver: 100 } },
   { naam: 'De eerste tocht', doel: 'Plunder het eiland van Jarl Ragnvald', beeld: 'r_hal', tel: s => [verslagen(s, ['j0']), 1], beloning: { hout: 200, steen: 200 } },
   { naam: 'Zilver uit het klooster', doel: 'Plunder het klooster', beeld: 'r_klooster', tel: s => [verslagen(s, ['k0']), 1], beloning: { zilver: 200 } },
   { naam: 'Een grotere hal', doel: 'Maak je mede-hal niveau 2', beeld: 'g_hal', tel: s => [Math.min(2, hal(s)), 2], beloning: { hout: 300, steen: 300 } },

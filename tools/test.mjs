@@ -120,7 +120,7 @@ for (const e of eil) {
   for (let i = 0; i < 3; i++) naTocht(sp, eil[0], true);
   ok(sp.seizoen === 'winter' && sp.tochten === 0, 'na drie tochten winter');
   const a = winterAanvaller(sp); ok(a.groepen.length >= 2, 'winteraanvaller heeft schepen');
-  const st = strijdThuis(sp, thuis, a); ok(!st.aanval && st.gebouwen.length === sp.gebouwen.length, 'verdediging op eigen eiland');
+  const st = strijdThuis(sp, thuis, a); ok(!st.aanval && st.gebouwen.length === sp.gebouwen.filter(g => !GEBOUWEN[g.type].natuur).length, 'verdediging op eigen eiland (bos en steengroeve zijn natuur, geen doelwit)');
   const u = speelStrijdDoor(st); ok(u, 'verdediging eindigt');
   ok(st.krachtPrijs.bliksem >= 3, 'bliksem in de winter');
   naWinter(sp, true); ok(sp.seizoen === 'zomer' && sp.winters === 1, 'na de winter weer zomer');
@@ -133,9 +133,28 @@ for (const e of eil) {
   const sp = nieuwSpel(0); ok(sp.level === 0 && !levelStand(sp).klaar, 'level 1 nog niet gehaald bij het begin');
   const oud = { ...nieuwSpel(0) }; delete oud.level; delete oud.stats; bijwerkenOud(oud); ok(oud.level === 0 && oud.stats.hout === 0, 'oude opslag krijgt levels');
   for (const l of LEVELS) { const [a, b] = l.tel(sp); ok(Number.isFinite(a) && b > 0 && a <= b, 'level telt: ' + l.naam); ok(l.doel.length < 60, 'doel kort: ' + l.naam); }
-  sp.gebouwen.push({ id: 'z2', type: 'zagerij', niveau: 1, q: 3, r: 0, sinds: 0, bouwTot: 0 });
+  sp.gebouwen.push({ id: 'h2', type: 'huis', niveau: 1, q: 3, r: 0, sinds: 0, bouwTot: 0 });
   const z0 = sp.grond.steen; const r = levelGehaald(sp); ok(r && sp.level === 1 && sp.grond.steen > z0, 'level 1 gehaald met beloning');
   ok(!levelGehaald(sp), 'level 2 niet vanzelf');
   verzamel(sp, sp.gebouwen.find(g => g.type === 'zagerij'), 400 * 60000); ok(sp.stats.hout > 0, 'opgehaald hout telt');
+}
+// Bos en steengroeve zijn natuur (Bob 19-12-2026): niet te bouwen, komen vanzelf, geen doelwit, geen buit
+{
+  const { BOUWBAAR } = await import('../src/data.js');
+  const { natuurAanvullen, magBouwen, buitSoorten, maakEilandVorm, halNiveau } = await import('../src/regels.js');
+  ok(!BOUWBAAR.includes('zagerij') && !BOUWBAAR.includes('groeve'), 'bos en steengroeve staan niet in het bouwmenu');
+  const sp = nieuwSpel(0), vorm = maakEilandVorm(THUIS_ZAAD, THUIS_STRAAL);
+  ok(magBouwen(sp, vorm, 'zagerij', 3, 0) === 'natuur' && magBouwen(sp, vorm, 'groeve', 3, 0) === 'natuur', 'bos en steengroeve kun je niet bouwen');
+  const erbij = natuurAanvullen(sp, vorm, 0);
+  ok(sp.gebouwen.filter(g => g.type === 'zagerij').length === AANTAL.zagerij[1] && sp.gebouwen.filter(g => g.type === 'groeve').length === AANTAL.groeve[1], `natuur vanzelf aangevuld bij hal 1 (${erbij.length} erbij)`);
+  const plekken = new Set(sp.gebouwen.map(g => g.q + ',' + g.r)); ok(plekken.size === sp.gebouwen.length && erbij.every(g => vorm.land.get(g.q + ',' + g.r) && !vorm.land.get(g.q + ',' + g.r).kust), 'nieuwe natuur op vrije binnentegels');
+  ok(natuurAanvullen(sp, vorm, 0).length === 0, 'aanvullen nog eens: niets dubbel');
+  sp.gebouwen.find(g => g.type === 'hal').niveau = 3; natuurAanvullen(sp, vorm, 0);
+  ok(sp.gebouwen.filter(g => g.type === 'zagerij').length === AANTAL.zagerij[3], 'grotere hal: meer bos');
+  ok(buitSoorten('zagerij').length === 0 && buitSoorten('groeve').length === 0 && buitSoorten('huis').includes('hout'), 'buit ligt in huizen en hal, niet in de natuur');
+  const z = sp.gebouwen.find(g => g.type === 'zagerij'); sp.grond = { hout: 1e5, steen: 1e5, zilver: 1e5 };
+  ok(opwaarderen(sp, z, 5000).ok && z.bouwTot === 5000, 'bos verbeteren: meer werklui, geen bouwtijd');
+  const e = eil.find(x => x.soort === 'jarl'), d = maakVijandEiland(e), st = strijdTegen(sp, e, d);
+  ok(st.gebouwen.every(g => !GEBOUWEN[g.type].natuur) && d.gebouwen.some(g => GEBOUWEN[g.type].natuur), 'vijandelijk bos staat er wel, maar is geen doelwit');
 }
 console.log(`${n - fout}/${n} goed`); if (fout) process.exit(1);

@@ -62,7 +62,7 @@ export class EilandBeeld {
   heeftNatuur(q, r) { return this.plekken?.has(sleutel(q, r)); }
 
   // ---------- gebouwen ----------
-  modelVoor(type) { const d = GEBOUWEN[type]; return d.model + '_' + this.team; }
+  modelVoor(type) { const d = GEBOUWEN[type]; return d.natuur ? d.model : d.model + '_' + this.team; } // natuur heeft geen teamkleur
   zetGebouw(g, { sleutelId = g.id } = {}) {
     const d = GEBOUWEN[g.type], { x, z } = hexNaarXZ(g.q, g.r);
     const houder = new THREE.Group(); houder.position.set(x, 0, z);
