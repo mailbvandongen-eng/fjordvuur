@@ -141,3 +141,22 @@ export const VERDEDIGERS = {
   huis: () => ['berserker'],
   wacht: (n) => ['schildmaagd', ...rij('berserker', 1 + Math.floor(n / 4))],
 };
+
+// Korte opdracht per level, zoals een missie in een campagne (B1, hooguit twee zinnen)
+export const VERHAAL = [
+  'Je volk groeit. Er is een dak nodig voor nieuwe krijgers.',
+  'De winter komt eraan. Zonder hout geen vuur en geen schepen.',
+  'Jarl Ragnvald woont op het eiland hiernaast. Zijn hal zit vol hout en steen. Tijd voor je eerste tocht.',
+  'Op een klein eiland staat een klooster vol zilver. Er zijn bijna geen verdedigers.',
+  'Een sterke jarl heeft een grote hal. Dan kun je meer bouwen en meer schepen uitsturen.',
+  'De smid maakt betere bijlen en schilden. Daarmee worden je krijgers sterker.',
+  'Sigrun en Hallbjorn hebben gehoord wat je deed. Kom ze voor.',
+  'Als de fjord bevriest, komen zij naar jou. Zorg dat je torens klaarstaan.',
+  'Je naam wordt bekend in het noorden. Laat zien dat je hal de grootste is.',
+  'Jarl Thyra heeft werptorens en een wachthuis. Neem je beste krijgers mee.',
+  'In het oosten wonen twee machtige jarls. Hun eilanden zijn groot en goed verdedigd.',
+  'Drie kloosters, drie schatkisten. Haal al het zilver op.',
+  'Een koning heeft een hal die van ver te zien is.',
+  'Ketil en Asta zijn de sterkste jarls tot nu toe. Gebruik je godenkrachten goed.',
+  'Nog twee jarls staan tussen jou en de troon van het noorden.',
+];

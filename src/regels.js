@@ -105,7 +105,7 @@ export function nieuwSpel(nu = Date.now()) {
     versie: 1, grond: { hout: 400, steen: 300, zilver: 120 },
     gebouwen: [g('hal', 0, 0), g('zagerij', 2, -1), g('groeve', -2, 1), g('toren', 1, 1), g('huis', -1, -1)],
     schepen: ['berserker', 'berserker'], smidse: { berserker: 0, schildmaagd: 0, bijlwerper: 0, volva: 0 },
-    verslagen: {}, tochten: 0, seizoen: 'zomer', winters: 0, gemaakt: nu, level: 0, stats: { hout: 0, steen: 0, zilver: 0, winterGehouden: 0 },
+    verslagen: {}, tochten: 0, seizoen: 'zomer', winters: 0, gemaakt: nu, schatting: {}, level: 0, stats: { hout: 0, steen: 0, zilver: 0, winterGehouden: 0 },
   };
 }
 export const halNiveau = (spel) => spel.gebouwen.find(g => g.type === 'hal')?.niveau || 1;
@@ -186,7 +186,7 @@ export const soortenOpen = (spel) => Object.keys(KRIJGERS).filter(k => KRIJGERS[
 
 // Na een tocht of verdediging: seizoen bijhouden
 export function naTocht(spel, eiland, gewonnen) {
-  if (gewonnen) spel.verslagen[eiland.id] = (spel.verslagen[eiland.id] || 0) + 1;
+  if (gewonnen) { if (!spel.verslagen[eiland.id] && eiland.soort === 'jarl') (spel.schatting ||= {})[eiland.id] = Date.now(); spel.verslagen[eiland.id] = (spel.verslagen[eiland.id] || 0) + 1; }
   spel.tochten++;
   if (spel.tochten >= TOCHTEN_PER_ZOMER) { spel.seizoen = 'winter'; spel.tochten = 0; }
 }
@@ -260,11 +260,11 @@ export class Strijd {
     return p;
   }
   volgendSchip() { return this.schepen.find(s => !s.geland && !s.onderweg); }
-  stuurRaaf(x, z) {
+  stuurRaaf(x, z, groep = -1) {
     if (this.uitslag) return;
     const g = this.gebouwOp(x, z, 0.6);
     this.raaf = { x: g ? g.x : x, z: g ? g.z : z, doel: g || null, tot: this.tijd + 12 };
-    for (const k of this.krijgers) if (!k.weg && k.kant === 'aanval') { k.doel = g || null; k.punt = g ? null : { x, z }; k.vast = 0; }
+    for (const k of this.krijgers) if (!k.weg && k.kant === 'aanval' && (groep < 0 || k.schip === groep)) { k.doel = g || null; k.punt = g ? null : { x, z }; k.vast = 0; }
     this.ev.push({ t: 'raaf', x: this.raaf.x, z: this.raaf.z, gebouw: g?.id });
   }
   gebouwOp(x, z, marge = 0) {
@@ -313,7 +313,7 @@ export class Strijd {
     for (let n = 0; n < s.aantal; n++) {
       const a = (n / s.aantal) * Math.PI * 2, rr = 0.25 + 0.18 * (n % 3);
       const k = { id: volgId++, soort: s.soort, kant: 'aanval', x: p.x - p.zeeX * 0.6 + Math.cos(a) * rr, z: p.z - p.zeeZ * 0.6 + Math.sin(a) * rr,
-        hp: d.hp * f, max: d.hp * f, schade: d.schade * f, wacht: 0.3 + n * 0.12, doel: null, punt: null, weg: false, kijk: Math.atan2(-p.zeeX, -p.zeeZ), actie: 'staat', vast: 0 };
+        hp: d.hp * f, max: d.hp * f, schade: d.schade * f, wacht: 0.3 + n * 0.12, doel: null, punt: null, weg: false, kijk: Math.atan2(-p.zeeX, -p.zeeZ), actie: 'staat', vast: 0, schip: s.i };
       this.krijgers.push(k); this.ev.push({ t: 'krijger', k, schip: s.i });
     }
   }
@@ -548,6 +548,7 @@ export function speelStrijdDoor(st, { slim = true, dt = 0.1 } = {}) {
 export function bijwerkenOud(spel) { // opslag van 1.0/1.1: levels en tellers erbij
   if (spel.level === undefined) spel.level = 0;
   spel.stats ||= { hout: 0, steen: 0, zilver: 0, winterGehouden: 0 };
+  if (!spel.schatting) { spel.schatting = {}; for (const id of Object.keys(spel.verslagen)) if (id.startsWith('j')) spel.schatting[id] = Date.now(); }
   return spel;
 }
 export function levelStand(spel) {
@@ -558,4 +559,17 @@ export function levelStand(spel) {
 export function levelGehaald(spel) {
   const s = levelStand(spel); if (!s.klaar || s.uit) return null;
   const echt = voegToe(spel, s.l.beloning); spel.level++; return { gehaald: s.level, beloning: echt };
+}
+
+// ---------- schatting: een verslagen jarl betaalt je voortaan (zoals de grondstofeilanden in Boom Beach) ----------
+export const SCHATTING_MAX_UUR = 8;
+export function schattingPerUur(eiland) { const s = eiland.sterkte; return { hout: 40 + 25 * s, steen: 30 + 22 * s, zilver: 10 + 9 * s }; }
+export function schattingKlaar(spel, eiland, nu = Date.now()) {
+  const sinds = spel.schatting?.[eiland.id]; if (!sinds) return null;
+  const uur = Math.min(SCHATTING_MAX_UUR, Math.max(0, (nu - sinds) / 3600000));
+  return Object.fromEntries(Object.entries(schattingPerUur(eiland)).map(([g, v]) => [g, Math.floor(v * uur)]));
+}
+export function haalSchatting(spel, eiland, nu = Date.now()) {
+  const k = schattingKlaar(spel, eiland, nu); if (!k || !Object.values(k).some(v => v > 0)) return null;
+  spel.schatting[eiland.id] = nu; return voegToe(spel, k);
 }

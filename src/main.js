@@ -6,12 +6,12 @@ import { Geluid } from './geluid.js';
 import { VERSIE, VERSIES } from './versies.js';
 import {
   GEBOUWEN, AANTAL, KRIJGERS, KRACHTEN, BOUWBAAR, BOUWTIJD, MAX_NIVEAU, OPSLAG_MIN,
-  LEVELS, kosten, opbrengst, smidseKosten, eilandLijst, zichtbaar, buit, hexNaarXZ, xzNaarHex, sleutel, schepenVoor,
+  LEVELS, VERHAAL, kosten, opbrengst, smidseKosten, eilandLijst, zichtbaar, buit, hexNaarXZ, xzNaarHex, sleutel, schepenVoor,
 } from './data.js';
 import {
   maakEilandVorm, maakVijandEiland, maakNatuur, toeval, nieuwSpel, halNiveau, aantalVan, kanBetalen, magBouwen, bouw, magOpwaarderen, opwaarderen,
   klaarLigt, verzamel, voegToe, krijgersInSchip, smidseOp, soortenOpen, naTocht, naWinter, winterAanvaller, strijdTegen, strijdThuis, computerLandt,
-  THUIS_ZAAD, THUIS_STRAAL, opLand, opslagMax, levelStand, levelGehaald, bijwerkenOud, natuurAanvullen,
+  THUIS_ZAAD, THUIS_STRAAL, schattingKlaar, haalSchatting, schattingPerUur, opLand, opslagMax, levelStand, levelGehaald, bijwerkenOud, natuurAanvullen,
 } from './regels.js';
 
 const $ = (id) => document.getElementById(id);
@@ -72,6 +72,7 @@ addEventListener('pagehide', bewaar); document.addEventListener('visibilitychang
 let modus = null; // 'thuis' | 'kaart' | 'strijd'
 const toon = (id, aan) => $(id).classList.toggle('verborgen', !aan);
 function knoppenVoor(m) {
+  if (m !== 'kaart') haalKaartBubbelsWeg?.();
   if (m !== 'strijd') geluid.lus('brand', 0);
   toon('boven', m === 'thuis' || m === 'kaart'); toon('thuisKnoppen', m === 'thuis'); toon('kaartKnoppen', m === 'kaart');
   toon('levelPil', m === 'thuis' || m === 'kaart'); toon('strijdBoven', m === 'strijd'); toon('schepenBalk', m === 'strijd'); toon('krachten', m === 'strijd');
@@ -422,7 +423,19 @@ function wolken(x, z, n = 3) {
     w.groep.add(c); wolkLijst.push(c);
   }
 }
-function stapKaart(dt, t) { for (const c of w.groep.children) if (c.userData.fase !== undefined) c.position.x += Math.sin(t * 0.2 + c.userData.fase) * dt * 0.15; }
+function stapKaart(dt, t) {
+  for (const c of w.groep.children) if (c.userData.fase !== undefined) c.position.x += Math.sin(t * 0.2 + c.userData.fase) * dt * 0.15;
+  // schatting die klaarligt: een bubbel met een kist boven het eiland
+  kaartBubbels ||= new Map();
+  for (const k of kaartEilanden) {
+    const sch = schattingKlaar(spel, k.e), vol = sch && sch.hout >= schattingPerUur(k.e).hout * 0.5;
+    let b = kaartBubbels.get(k.e.id);
+    if (vol) { if (!b) { b = document.createElement('div'); b.className = 'bubbel'; b.innerHTML = `<img src="${BEELD.kist}" alt="">`; document.body.appendChild(b); kaartBubbels.set(k.e.id, b); } const p = w.naarScherm(k.e.x, 1.2, k.e.z); b.style.left = p.x + 'px'; b.style.top = p.y + 'px'; }
+    else if (b) { b.remove(); kaartBubbels.delete(k.e.id); }
+  }
+}
+let kaartBubbels = null;
+function haalKaartBubbelsWeg() { if (kaartBubbels) { for (const b of kaartBubbels.values()) b.remove(); kaartBubbels.clear(); } }
 function tikKaart(x, z) {
   geluid.start();
   let best = null, bd = 1e9;
@@ -435,11 +448,19 @@ function eilandBlad(e) {
   const b = buit(e), f = keer ? 0.35 : 1;
   const hoofd = e.soort === 'klooster' ? 'r_klooster' : 'r_hal';
   const schilden = `<div class="schilden">${Array.from({ length: e.sterkte }, () => `<img src="${BEELD.schild}" alt="">`).join('')}</div>`;
+  const sch = schattingKlaar(spel, e);
+  const schHtml = sch ? `<div class="maakt" style="justify-content:center"><img src="${BEELD.kist}" alt="" style="width:44px;height:44px">${prijsHtml(sch)}</div>
+    <button class="groteKnop" id="schatting" ${Object.values(sch).some(v => v > 0) ? '' : 'disabled'}><img src="${BEELD.kist}" alt="">Ophalen</button>` : '';
   openBlad(`<div class="kop"><img src="${BEELD[hoofd]}" alt=""><div><h2>${e.soort === 'klooster' ? 'Klooster' : 'Jarl ' + e.naam}</h2>${schilden}</div></div>
-    <div class="maakt" style="justify-content:center">${prijsHtml(Object.fromEntries(Object.entries(b).map(([k, v]) => [k, Math.round(v * f)])))}</div>
+    ${schHtml}<div class="maakt" style="justify-content:center">${prijsHtml(Object.fromEntries(Object.entries(b).map(([k, v]) => [k, Math.round(v * f)])))}</div>
     <button class="groteKnop" id="plunder" ${winter ? 'disabled' : ''}>${winter ? ic('sneeuw') : `<img src="${BEELD.schip}" alt="">`}Plunder</button>`);
   w.zetKijk(e.x, e.z + 3, w.kijk.afstand);
   $('plunder').addEventListener('click', () => startStrijd(e));
+  $('schatting')?.addEventListener('click', () => {
+    const r = haalSchatting(spel, e); if (!r) return;
+    const p = w.naarScherm(e.x, 1, e.z); let i = 0; for (const [g, v] of Object.entries(r)) if (v > 0) setTimeout(() => zweef(p.x - 30 + i++ * 30, p.y, g, v), i * 150);
+    geluid.speel('munten', { volume: 0.7 }); werkGrondBij(true); bewaar(); sluitBlad();
+  });
 }
 $('naarHuis').addEventListener('click', () => naarThuis());
 
@@ -456,7 +477,7 @@ function startStrijd(e) {
   w.zetKust([...d.vorm.land.values()], { x: -40, z: -40, b: 80 });
   const st = strijdTegen(spel, e, { ...d, gebouwen });
   const sb = new StrijdBeeld(w, beeld, st, geluid, { aanvalTeam: 'blue' });
-  strijd = { st, sb, beeld, eiland: e, gekozen: 0, kracht: null, rest: 0, aanval: true, eindeGetoond: false };
+  strijd = { st, sb, beeld, eiland: e, groep: -1, gekozen: 0, kracht: null, rest: 0, aanval: true, eindeGetoond: false };
   sb.buitWolk = (ev) => { const s = w.naarScherm(ev.x, 1, ev.z); zweef(s.x, s.y, ev.soort, ev.n); geluid.speel('munten', { volume: 0.5 }); werkBuitBij(); };
   w.kijk.min = 8; w.kijk.max = 34; w.kijk.grens = 12; w.kijk.mx = 0; w.kijk.mz = 3;
   w.zetKijk(0, 4, innerWidth < innerHeight ? 25 : 20, true);
@@ -482,7 +503,7 @@ function maakStrijdKnoppen() {
   const { st } = strijd;
   // schepen
   $('schepenBalk').innerHTML = strijd.aanval ? st.schepen.map((s, i) => `<button class="schipKaart" data-i="${i}"><img src="${BEELD['k_' + s.soort]}" alt=""><b>× ${s.aantal}</b></button>`).join('') : '';
-  $('schepenBalk').querySelectorAll('.schipKaart').forEach(b => b.addEventListener('click', () => { strijd.gekozen = +b.dataset.i; werkSchepenBij(); geluid.speel('doek', { volume: 0.3 }); }));
+  $('schepenBalk').querySelectorAll('.schipKaart').forEach(b => b.addEventListener('click', () => { const i = +b.dataset.i, s = strijd.st.schepen[i]; if (s.geland) strijd.groep = strijd.groep === i ? -1 : i; else strijd.gekozen = i; werkSchepenBij(); geluid.speel('doek', { volume: 0.3 }); }));
   // krachten (in de winter alleen de bliksem)
   const namen = strijd.aanval ? ['heling', 'mist', 'bliksem'] : ['bliksem'];
   const icoon = { bliksem: 'zap', mist: 'mist', heling: 'heling' };
@@ -495,7 +516,14 @@ function maakStrijdKnoppen() {
 function werkSchepenBij() {
   if (!strijd) return; const { st } = strijd;
   if (strijd.aanval && (st.schepen[strijd.gekozen]?.geland || st.schepen[strijd.gekozen]?.onderweg)) { const v = st.volgendSchip(); strijd.gekozen = v ? v.i : -1; }
-  $('schepenBalk').querySelectorAll('.schipKaart').forEach(b => { const s = st.schepen[+b.dataset.i]; b.classList.toggle('weg', s.geland || s.onderweg); b.classList.toggle('gekozen', +b.dataset.i === strijd.gekozen); });
+  // na het landen wordt een schipkaartje een groep: tik erop en de raaf stuurt alleen die groep
+  if (strijd.groep >= 0 && !st.krijgers.some(k => !k.weg && k.kant === 'aanval' && k.schip === strijd.groep)) strijd.groep = -1;
+  $('schepenBalk').querySelectorAll('.schipKaart').forEach(b => {
+    const i = +b.dataset.i, s = st.schepen[i], levend = st.krijgers.filter(k => !k.weg && k.kant === 'aanval' && k.schip === i).length;
+    b.classList.toggle('weg', s.onderweg || (s.geland && !levend)); b.classList.toggle('groep', s.geland && levend > 0);
+    b.classList.toggle('gekozen', i === strijd.gekozen || (s.geland && i === strijd.groep));
+    if (s.geland) b.querySelector('b').textContent = '× ' + levend;
+  });
 }
 function werkKrachtenBij() {
   if (!strijd) return; const { st } = strijd;
@@ -518,7 +546,7 @@ function tikStrijd(x, z) {
   const kanLanden = s.gekozen >= 0 && st.schepen[s.gekozen] && !st.schepen[s.gekozen].geland && !st.schepen[s.gekozen].onderweg;
   const krijgers = st.krijgers.some(k => !k.weg);
   if (kanLanden && (!opBinnenland || !krijgers)) { st.land(s.gekozen, x, z); werkSchepenBij(); return; }
-  if (krijgers && t) { st.stuurRaaf(x, z); return; }
+  if (krijgers && t) { st.stuurRaaf(x, z, strijd.groep ?? -1); return; }
   if (kanLanden) { st.land(s.gekozen, x, z); werkSchepenBij(); }
 }
 function stapStrijd(dt) {
@@ -581,7 +609,7 @@ function levelKaart() {
   const s = levelStand(spel); if (s.uit) { openBlad(`<div class="levelKaart"><img class="groot" src="${BEELD.kist}" alt=""><h2>Koning van het noorden</h2></div>`); return; }
   if (s.klaar) { levelFeest(); return; }
   openBlad(`<div class="levelKaart"><div class="nr">Level ${s.level + 1}</div><h2>${s.l.naam}</h2><img class="groot" src="${BEELD[s.l.beeld]}" alt="">
-    <div class="doel">${s.l.doel}</div><div class="balkje"><i style="width:${Math.round(s.nu / s.nodig * 100)}%"></i></div>
+    ${VERHAAL[s.level] ? `<p class="verhaal">${VERHAAL[s.level]}</p>` : ''}<div class="doel">${s.l.doel}</div><div class="balkje"><i style="width:${Math.round(s.nu / s.nodig * 100)}%"></i></div>
     <div class="prijsRij">${prijsHtml(s.l.beloning)}</div><button class="groteKnop" id="levelOk">Aan de slag</button></div>`);
   $('levelOk').addEventListener('click', sluitBlad);
 }

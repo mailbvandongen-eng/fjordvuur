@@ -1,6 +1,14 @@
 // Eén vaste plek voor het versienummer. Bovenaan de nieuwste. Korte uitleg in gewone taal.
 export const VERSIES = [
   {
+    versie: '1.5.0', datum: '19 december 2026',
+    tekst: [
+      'Elk level is nu een missie met een korte opdracht, zoals in een echte campagne.',
+      'Een verslagen jarl betaalt je voortaan schatting. Haal hout, steen en zilver op via zijn eiland op de zeekaart. Er verschijnt een kist als er genoeg ligt.',
+      'In de strijd: tik op het kaartje van een geland schip, dan stuurt de raaf alleen die groep. Tik nog een keer en je stuurt weer iedereen.',
+    ],
+  },
+  {
     versie: '1.4.1', datum: '19 december 2026',
     tekst: [
       'Gerepareerd: op de iPhone bouwde een tik meteen een huis. Nu kies je eerst zelf wat je bouwt.',

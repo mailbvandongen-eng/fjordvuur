@@ -1,5 +1,10 @@
 # Fjordvuur — wijzigingen
 
+## 1.5.0 — 19 december 2026
+- Na onderzoek naar Boom Beach en Warcraft 2 (Bob: 'neem de beste spelelementen over'): campagne-opdracht per level (`VERHAAL`, WC2), schatting van verslagen jarls die per uur oploopt tot 8 uur (`schattingKlaar`/`haalSchatting`, zoals de grondstofeilanden in Boom Beach), groepen apart sturen met de raaf (WC2-achtige besturing).
+- Runestenen (zoals de standbeelden in Boom Beach) niet gebouwd: geen goed vrij model gevonden.
+- Getest: tools/test.mjs (932), tools/speel.cjs.
+
 ## 1.4.1 — 19 december 2026
 - Reparatie: iOS stuurt na de tik die het onderblad opent nog een klik op dezelfde plek; die koos direct het kaartje onder de vinger (Woonhuis). Klikken binnen 450 ms na openen worden genegeerd. Regressietest met een echte vingertik in tools/speel.cjs.
 - Wijzer: gouden pijl op de plek waar je moet tikken voor het huidige level (na 2 s niets doen); in een blad licht de juiste knop op.

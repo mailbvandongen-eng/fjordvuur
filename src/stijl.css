@@ -191,3 +191,5 @@ svg.ic { width: 58%; height: 58%; fill: none; stroke: currentColor; stroke-width
 @keyframes ring { from { transform: scale(0.6); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 .wijs { animation: wijs 0.9s ease-in-out infinite alternate !important; box-shadow: 0 0 0 4px #ffcf4a, 0 0 18px 4px rgba(255, 207, 74, 0.8) !important; }
 @keyframes wijs { to { box-shadow: 0 0 0 6px #ffcf4a, 0 0 26px 8px rgba(255, 207, 74, 0.9); } }
+.levelKaart .verhaal { margin: 4px 6px 2px; font-size: 16px; line-height: 1.4; color: var(--zacht); }
+.schipKaart.groep { border-color: rgba(127, 182, 255, 0.9); }

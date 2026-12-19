@@ -157,4 +157,18 @@ for (const e of eil) {
   const e = eil.find(x => x.soort === 'jarl'), d = maakVijandEiland(e), st = strijdTegen(sp, e, d);
   ok(st.gebouwen.every(g => !GEBOUWEN[g.type].natuur) && d.gebouwen.some(g => GEBOUWEN[g.type].natuur), 'vijandelijk bos staat er wel, maar is geen doelwit');
 }
+// schatting en groepen
+{
+  const { schattingKlaar, haalSchatting } = await import('../src/regels.js');
+  const sp = nieuwSpel(0); const j0 = eil[0];
+  ok(!schattingKlaar(sp, j0), 'geen schatting zonder overwinning');
+  naTocht(sp, j0, true); sp.schatting.j0 -= 2 * 3600000;
+  const k = schattingKlaar(sp, j0); ok(k && k.hout > 0 && k.zilver > 0, 'verslagen jarl betaalt schatting');
+  sp.schatting.j0 -= 100 * 3600000; ok(schattingKlaar(sp, j0).hout === schattingKlaar(sp, j0, Date.now() + 1e9).hout, 'schatting is begrensd');
+  const h0 = sp.grond.hout; ok(haalSchatting(sp, j0) && sp.grond.hout > h0 && !haalSchatting(sp, j0), 'schatting ophalen');
+  naTocht(sp, eil.find(e => e.soort === 'klooster'), true); ok(!sp.schatting.k0, 'kloosters betalen geen schatting');
+  const d = maakVijandEiland(j0), st = strijdTegen(nieuwSpel(0), j0, d); st.land(0, 0, 40); st.land(1, 0, -40); for (let i = 0; i < 40; i++) st.stap(0.1);
+  const doel = st.gebouwen.find(g => !g.hoofd); st.stuurRaaf(doel.x, doel.z, 1);
+  ok(st.krijgers.filter(k => k.schip === 1).every(k => k.doel === doel) && st.krijgers.filter(k => k.schip === 0).every(k => k.doel !== doel || !k.punt), 'raaf stuurt alleen de gekozen groep');
+}
 console.log(`${n - fout}/${n} goed`); if (fout) process.exit(1);
