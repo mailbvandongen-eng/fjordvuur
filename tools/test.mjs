@@ -62,14 +62,14 @@ ok(smidseOp(sp3, 'berserker').fout === 'niveau', 'smidse-niveau begrenst');
 
 // zeekaart
 const eil = eilandLijst();
-ok(eil.length === 13 && new Set(eil.map(e => e.id)).size === 13, '13 eilanden');
+ok(eil.length === 16 && new Set(eil.map(e => e.id)).size === 16, '16 eilanden (10 jarls, 3 kloosters, 3 eilandjes)');
 const zicht0 = zichtbaar(eil, {}); ok(zicht0.has('j0') && zicht0.has('j1') && !zicht0.has('j2') && zicht0.has('k0'), 'eerst twee jarls en een klooster');
 ok(zichtbaar(eil, { j0: 1 }).has('j2'), 'na winst verschijnt de volgende');
 for (const a of eil) for (const b of eil) if (a !== b) ok(Math.hypot(a.x - b.x, a.z - b.z) > 6.5, `eilanden niet over elkaar: ${a.id} ${b.id}`);
-for (const e of eil) ok(Math.hypot(e.x, e.z) > 8, 'niet over het eigen eiland: ' + e.id);
+for (const e of eil) ok(Math.hypot(e.x, e.z) > (e.soort === 'leeg' ? 6 : 8), 'niet over het eigen eiland: ' + e.id);
 
 // vijandelijke eilanden: hoofdgebouw in het midden, alles op binnenland, niets dubbel
-for (const e of eil) {
+for (const e of eil.filter(e => e.soort !== 'leeg')) {
   const d = maakVijandEiland(e);
   ok(d.gebouwen.filter(g => g.hoofd).length === 1, 'één hoofdgebouw ' + e.id);
   ok(new Set(d.gebouwen.map(g => g.q + ',' + g.r)).size === d.gebouwen.length, 'geen dubbele plekken ' + e.id);
@@ -105,7 +105,7 @@ ok(sterker.every((v, i) => i === 0 || v >= sterker[i - 1]), 'jarls worden steeds
   ok(st2.gebouwen.every(g => g.weg), 'na de hal valt alles');
 }
 // vastlopen: krijgers mogen nooit tot het einde vastzitten (alle eilanden, sterk leger)
-for (const e of eil) {
+for (const e of eil.filter(e => e.soort !== 'leeg')) {
   const d = maakVijandEiland(e), sp = nieuwSpel(0);
   sp.gebouwen.find(g => g.type === 'hal').niveau = 5; sp.schepen = ['berserker', 'schildmaagd', 'volva', 'bijlwerper'];
   for (const k in sp.smidse) sp.smidse[k] = 4; for (let i = 0; i < 6; i++) sp.gebouwen.push({ type: 'huis', q: 20, r: i, niveau: 1 });
@@ -130,13 +130,12 @@ for (const e of eil) {
 {
   const { LEVELS } = await import('../src/data.js');
   const { levelStand, levelGehaald, bijwerkenOud } = await import('../src/regels.js');
-  const sp = nieuwSpel(0); sp.level = 4; ok(!levelStand(sp).klaar, 'level 5 (tweede huis) nog niet gehaald in een gevestigd dorp');
-  const oud = { ...nieuwSpel(0) }; delete oud.level; delete oud.stats; delete oud.levelVersie; bijwerkenOud(oud); ok(oud.level === 4 && oud.stats.hout === 0, 'oude opslag krijgt levels, op de goede plek');
-  const oud2 = { ...nieuwSpel(0), level: 3 }; delete oud2.levelVersie; bijwerkenOud(oud2); ok(oud2.level === 8 && LEVELS[8].naam === 'Zilver uit het klooster', 'oude levelnummers schuiven op');
-  for (const l of LEVELS) { const [a, b] = l.tel(sp); ok(Number.isFinite(a) && b > 0 && a <= b, 'level telt: ' + l.naam); ok(l.doel.length < 60, 'doel kort: ' + l.naam); }
-  sp.gebouwen.push({ id: 'h2', type: 'huis', niveau: 1, q: 3, r: 0, sinds: 0, bouwTot: 0 });
-  const z0 = sp.grond.steen; const r = levelGehaald(sp); ok(r && sp.level === 5 && sp.grond.steen > z0, 'level gehaald met beloning');
-  ok(!levelGehaald(sp), 'level 2 niet vanzelf');
+  const sp = nieuwSpel(0); ok(sp.level === 0 && !levelStand(sp).klaar, 'hoofdstuk 1 niet meteen klaar in een gevestigd dorp');
+  const oud = { ...nieuwSpel(0) }; delete oud.level; delete oud.stats; delete oud.levelVersie; bijwerkenOud(oud); ok(oud.level === 0 && oud.stats.hout === 0 && oud.levelVersie === 3, 'oude opslag krijgt hoofdstukken');
+  const oud2 = { ...nieuwSpel(0), level: 9, levelVersie: 2 }; bijwerkenOud(oud2); ok(oud2.level === 1, 'oud level 10 wordt hoofdstuk 2');
+  for (const l of LEVELS) { ok(l.taken.length >= 3 && l.verhaal, 'hoofdstuk met taken: ' + l.naam); for (const t of l.taken) { const [a, b] = t.tel(sp); ok(Number.isFinite(a) && b > 0 && a <= b && t.doel.length < 45 && t.hint, 'taak telt: ' + t.doel); } }
+  const st = levelStand(sp); ok(st.taken.length === LEVELS[0].taken.length && st.volgende, 'taken en volgende taak');
+  ok(!levelGehaald(sp), 'hoofdstuk niet gehaald zolang er taken open staan');
   verzamel(sp, sp.gebouwen.find(g => g.type === 'zagerij'), 400 * 60000); ok(sp.stats.hout > 0, 'opgehaald hout telt');
 }
 // Bos en steengroeve zijn natuur (Bob 19-12-2026): niet te bouwen, komen vanzelf, geen doelwit, geen buit
@@ -181,10 +180,10 @@ for (const e of eil) {
   ok(klaarLigt(sp.gebouwen[0], 3600000) === 0, 'zonder werkman geen hout');
   const vrij = thuis.binnen.filter(h => !sp.gebouwen.some(g => g.q === h.q && g.r === h.r));
   ok(magBouwen(sp, thuis, 'huis', vrij[0].q, vrij[0].r) === 'hal', 'zonder hal niets anders bouwen');
-  ok(levelStand(sp).l.naam === 'Aan land', 'eerste doel: de hal');
+  ok(levelStand(sp).volgende.doel === 'Bouw je mede-hal', 'eerste taak: de hal');
   ok(bouw(sp, thuis, 'hal', vrij[0].q, vrij[0].r, 0).gebouw, 'de hal kan van de bootvoorraad');
   ok(magBouwen(sp, thuis, 'hal', vrij[1].q, vrij[1].r) === 'aantal', 'maar één hal');
-  sp.gebouwen.find(g => g.type === 'hal').bouwTot = 0; levelGehaald(sp);
+  sp.gebouwen.find(g => g.type === 'hal').bouwTot = 0; ok(levelStand(sp).taken[0].klaar && !levelStand(sp).klaar, 'eerste taak af, hoofdstuk nog niet');
   const bos = sp.gebouwen.find(g => g.type === 'zagerij');
   ok(magOpwaarderen(sp, bos) === 'werklui', 'zonder huis geen werkman voor het bos');
   ok(bouw(sp, thuis, 'huis', vrij[1].q, vrij[1].r, 0).gebouw && werkluiVrij(sp) === 2, 'een huis geeft twee werklui');
@@ -192,8 +191,13 @@ for (const e of eil) {
   ok(klaarLigt(bos, 1000 + 600000) > 0, 'nu komt er hout');
   const gr = sp.gebouwen.find(g => g.type === 'groeve'); ok(opwaarderen(sp, gr, 1000).ok && werkluiVrij(sp) === 0, 'werkman naar de groeve');
   const bos2 = sp.gebouwen.filter(g => g.type === 'zagerij')[1]; ok(magOpwaarderen(sp, bos2) === 'werklui', 'alle werklui aan het werk: eerst een huis erbij');
-  sp.grond = { hout: 1e5, steen: 1e5, zilver: 1e5 }; for (const g of sp.gebouwen) g.bouwTot = 0;
-  let n = 0; while (levelGehaald(sp) && n < 10) n++;
-  ok(levelStand(sp).l.naam === 'Het eerste dorp', 'levels in de goede volgorde: ' + levelStand(sp).l.naam);
+  // bouwen duurt echt (fases), en de eilandjes neem je in bezit
+  const { bouwtijd } = await import('../src/data.js'); const { neemInBezit, magInBezit, schattingKlaar } = await import('../src/regels.js');
+  ok(bouwtijd('huis') >= 40 && bouwtijd('hal') >= 120 && bouwtijd('hal', 3) > bouwtijd('hal'), 'bouwen kost echte tijd');
+  const eiland = eil.find(e => e.id === 'e0'); ok(eilandLijst().filter(e => e.soort === 'leeg').length === 3 && zichtbaar(eil, {}).has('e2'), 'drie eilandjes, meteen te zien');
+  sp.grond = { hout: 1e5, steen: 1e5, zilver: 1e5 };
+  ok(neemInBezit(sp, eiland, 1).ok && sp.bezit.e0 === 1 && magInBezit(sp, eiland) === 'al', 'eilandje in bezit nemen');
+  ok(schattingKlaar(sp, eiland, 3 * 3600000).hout > 0, 'eilandje levert hout');
+  ok(!neemInBezit(sp, eil.find(e => e.id === 'j0')).ok, 'een jarl neem je niet zomaar in bezit');
 }
 console.log(`${n - fout}/${n} goed`); if (fout) process.exit(1);

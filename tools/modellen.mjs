@@ -46,7 +46,7 @@ const HEXLIJST = {
   'tiles/base': ['hex_grass', 'hex_water', 'hex_grass_sloped_high', 'hex_grass_sloped_low'], 'tiles/coast': ['hex_coast_A', 'hex_coast_B', 'hex_coast_C', 'hex_coast_D'],
   'decoration/nature': ['trees_A_large', 'trees_A_medium', 'trees_B_large', 'trees_B_medium', 'tree_single_A', 'tree_single_B', 'rock_single_A', 'rock_single_C', 'rock_single_E', 'hills_A_trees', 'hills_B_trees', 'mountain_A_grass_trees', 'mountain_B_grass', 'cloud_big', 'cloud_small'],
   'decoration/props': ['tent', 'weaponrack', 'resource_lumber', 'resource_stone', 'barrel', 'crate_A_big', 'crate_long_A', 'sack', 'flag_blue', 'flag_red', 'target', 'wheelbarrow'],
-  'buildings/neutral': ['projectile_catapult', 'fence_wood_straight', 'building_destroyed', 'building_scaffolding', 'building_dirt', 'building_grain'],
+  'buildings/neutral': ['projectile_catapult', 'fence_wood_straight', 'building_destroyed', 'building_scaffolding', 'building_dirt', 'building_grain', 'building_stage_A', 'building_stage_B', 'building_stage_C'],
 };
 const GEB = ['tavern', 'lumbermill', 'mine', 'market', 'blacksmith', 'tower_A', 'tower_catapult', 'barracks', 'home_A', 'home_B', 'well', 'church', 'windmill'];
 for (const kl of ['blue', 'red']) HEXLIJST['buildings/' + kl] = GEB.map(g => `building_${g}_${kl}`);

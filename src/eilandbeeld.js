@@ -70,7 +70,7 @@ export class EilandBeeld {
     const s = d.schaal * (1 + (g.niveau - 1) * 0.045);
     model.scale.setScalar(s); model.rotation.y = Math.floor(hash(g.type + g.q + ',' + g.r) * 6) * ZESTIG + (g.type === 'hal' ? 0 : 0);
     houder.add(model);
-    if (g.type === 'hal') { const v = this.w.kloon(this.team === 'blue' ? 'flag_blue' : 'flag_red'); v.scale.setScalar(2.4); v.position.set(0.55, 0, 0.55); houder.add(v); }
+    if (g.type === 'hal') { const v = this.w.kloon(this.team === 'blue' ? 'flag_blue' : 'flag_red'); v.scale.setScalar(2.4); v.position.set(0.55, 0, 0.55); v.userData.versiering = true; houder.add(v); }
     this.versier(g, houder);
     this.haalNatuurWeg(g.q, g.r);
     this.groep.add(houder);
@@ -86,24 +86,30 @@ export class EilandBeeld {
     bij.forEach((naam, i) => {
       const o = this.w.kloon(naam); const a = (h * 6 + i * 2.3) % 6 * ZESTIG + ZESTIG / 2, r = 0.92;
       o.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); o.rotation.y = a + 1.2; o.scale.setScalar(naam.startsWith('resource') ? 0.75 : 1.1);
-      houder.add(o);
+      o.userData.versiering = true; houder.add(o);
     });
   }
   haalGebouwWeg(id) { const e = this.gebouwen.get(id); if (e) { this.groep.remove(e.houder); this.gebouwen.delete(id); } }
   vernieuwGebouw(g) { this.haalGebouwWeg(g.id); return this.zetGebouw(g); }
-  // Steigers tijdens het bouwen
-  steigers(id, aan) {
+  // Bouwen in fases (Bob 20-12): kale grond, materialen, geraamte, muren, dan het gebouw in de steigers.
+  // f = 0..1, nieuw = een nieuw gebouw (anders: verbeteren, dan staat het gebouw er al met steigers eromheen).
+  bouwFase(id, f, nieuw) {
     const e = this.gebouwen.get(id); if (!e) return;
-    if (aan && !e.steiger) {
-      e.steiger = this.w.kloon('scaffolding'); e.steiger.scale.setScalar(0.85); e.houder.add(e.steiger); e.model.scale.multiplyScalar(0.0001); e.bouwt = 0;
-    } else if (!aan && e.steiger) { e.houder.remove(e.steiger); e.steiger = null; const d = GEBOUWEN[e.g.type]; e.model.scale.setScalar(d.schaal * (1 + (e.g.niveau - 1) * 0.045)); }
+    const fase = f >= 1 ? 'klaar' : !nieuw ? 'steiger' : f < 0.12 ? 'dirt' : f < 0.38 ? 'stage_A' : f < 0.62 ? 'stage_B' : f < 0.86 ? 'stage_C' : 'steiger';
+    if (e.fase === fase) return fase; e.fase = fase;
+    if (e.faseObj) { e.houder.remove(e.faseObj); e.faseObj = null; }
+    if (e.steiger) { e.houder.remove(e.steiger); e.steiger = null; }
+    const d = GEBOUWEN[e.g.type], groot = d.straal / 0.85;
+    e.model.visible = fase === 'klaar' || fase === 'steiger';
+    for (const c of e.houder.children) if (c !== e.model && c.userData.versiering) c.visible = fase === 'klaar';
+    if (fase === 'klaar') return fase;
+    if (fase !== 'steiger') { const o = this.w.kloon(fase); o.scale.setScalar(fase === 'dirt' ? 0.95 * groot : 1.45 * groot); o.rotation.y = e.model.rotation.y; e.houder.add(o); e.faseObj = o; }
+    if (fase === 'stage_C' || fase === 'steiger') { const st = this.w.kloon('scaffolding'); st.scale.setScalar(0.95 * groot); st.rotation.y = e.model.rotation.y + Math.PI / 6; e.houder.add(st); e.steiger = st; }
+    return fase;
   }
-  // Gebouw laten groeien uit de steigers (0..1)
-  bouwVoortgang(id, f) {
-    const e = this.gebouwen.get(id); if (!e?.steiger) return;
-    const d = GEBOUWEN[e.g.type], s = d.schaal * (1 + (e.g.niveau - 1) * 0.045);
-    const k = Math.max(0.0001, Math.min(1, f)); e.model.scale.set(s, s * k, s);
-  }
+  // (oud) steigers aan/uit
+  steigers(id, aan) { this.bouwFase(id, aan ? 0.9 : 1, false); }
+  bouwVoortgang() {}
   // Levensbalk boven een gebouw (alleen als hij geraakt is)
   balk(id, frac) {
     const e = this.gebouwen.get(id); if (!e || e.kapot) return;

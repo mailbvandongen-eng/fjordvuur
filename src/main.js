@@ -11,7 +11,7 @@ import {
 import {
   maakEilandVorm, maakVijandEiland, maakNatuur, toeval, nieuwSpel, halNiveau, aantalVan, kanBetalen, magBouwen, bouw, magOpwaarderen, opwaarderen,
   klaarLigt, verzamel, voegToe, krijgersInSchip, smidseOp, soortenOpen, naTocht, naWinter, winterAanvaller, strijdTegen, strijdThuis, computerLandt,
-  THUIS_ZAAD, THUIS_STRAAL, heeftHal, werklui, werkluiVrij, schattingKlaar, haalSchatting, schattingPerUur, opLand, opslagMax, levelStand, levelGehaald, bijwerkenOud, natuurAanvullen,
+  THUIS_ZAAD, THUIS_STRAAL, neemInBezit, magInBezit, heeftHal, werklui, werkluiVrij, schattingKlaar, haalSchatting, schattingPerUur, opLand, opslagMax, levelStand, levelGehaald, bijwerkenOud, natuurAanvullen,
 } from './regels.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,7 +19,7 @@ const OPSLAG = 'fjordvuur-spel';
 const geluid = new Geluid();
 const w = new Wereld($('spel'));
 window.fjord = { w, scherm: (x, z, y = 0) => w.naarScherm(x, y, z), tekenwerk: () => ({ ...w.renderer.info.render }) }; // voor de tests
-Object.defineProperty(window.fjord, 'staat', { get: () => ({ modus, spel, strijd: strijd && { uitslag: strijd.st.uitslag, levend: strijd.st.krijgers.filter(k => !k.weg && k.kant === 'aanval').length, verdedigers: strijd.st.krijgers.filter(k => k.kant === 'verdediging').length, burgers: strijd.sb.burgers.map(b => ({ v: b.vlucht, weg: !!b.weg, x: +b.f.groep.position.x.toFixed(1), z: +b.f.groep.position.z.toFixed(1), d: b.doel && [+b.doel.x.toFixed(1), +b.doel.z.toFixed(1)] })), gevallen: strijd.st.gevallen, gunst: strijd.st.gunst, stranden: strijd.st.stranden.map(h => ({ x: h.x, z: h.z })), gebouwen: strijd.st.gebouwen.map(g => ({ type: g.type, x: g.x, z: g.z, weg: g.weg })) }, dorp: thuis?.dorp?.map(d => ({ taak: d.taak?.soort, fase: d.taak?.fase, draagt: !!d.last, x: +d.f.groep.position.x.toFixed(1), z: +d.f.groep.position.z.toFixed(1), pad: d.pad.length })) }) });
+Object.defineProperty(window.fjord, 'staat', { get: () => ({ modus, spel, strijd: strijd && { uitslag: strijd.st.uitslag, levend: strijd.st.krijgers.filter(k => !k.weg && k.kant === 'aanval').length, verdedigers: strijd.st.krijgers.filter(k => k.kant === 'verdediging').length, burgers: strijd.sb.burgers.map(b => ({ v: b.vlucht, weg: !!b.weg, x: +b.f.groep.position.x.toFixed(1), z: +b.f.groep.position.z.toFixed(1), d: b.doel && [+b.doel.x.toFixed(1), +b.doel.z.toFixed(1)] })), gevallen: strijd.st.gevallen, gunst: strijd.st.gunst, stranden: strijd.st.stranden.map(h => ({ x: h.x, z: h.z })), gebouwen: strijd.st.gebouwen.map(g => ({ type: g.type, x: g.x, z: g.z, weg: g.weg })) }, level: spel && (({ level, nu, nodig }) => ({ level, nu, nodig }))(levelStand(spel)), dorp: thuis?.dorp?.map(d => ({ taak: d.taak?.soort, fase: d.taak?.fase, draagt: !!d.last, x: +d.f.groep.position.x.toFixed(1), z: +d.f.groep.position.z.toFixed(1), pad: d.pad.length })) }) });
 
 // ---------- iconen (Lucide, ISC) ----------
 const IC = {
@@ -34,6 +34,7 @@ const IC = {
   sneeuw: '<line x1="2" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="22"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/>',
   op: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
   slot: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  vink: '<path d="M20 6 9 17l-5-5"/>',
   hamer: '<path d="m15 12-8.373 8.373a1 1 0 1 1-3-3L12 9"/><path d="m18 15 4-4"/><path d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172V7l-2.26-2.26a6 6 0 0 0-4.202-1.756L9 2.96l.92.82A6.18 6.18 0 0 1 12 8.4V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"/>',
 };
 const ic = (n) => `<svg class="ic" viewBox="0 0 24 24">${IC[n]}</svg>`;
@@ -195,6 +196,8 @@ function zetDorpelingen() {
     const ploeg = GEBOUWEN[g.type].natuur ? Math.min(3, g.niveau) : 1; // elke werkman loopt zelf rond
     for (let i = 0; i < ploeg; i++) { const d = maakDorpeling(taak[0], dichtbij(g)); d.taak = { soort: taak[1], gebouw: g, fase: 'heen' }; thuis.dorp.push(d); }
   }
+  // bouwers: twee man per gebouw in aanbouw
+  for (const g of spel.gebouwen) if (g.bouwTot > Date.now() && !GEBOUWEN[g.type].natuur) for (let i = 0; i < 2; i++) { const d = maakDorpeling(i ? 'schildmaagd' : 'berserker', dichtbij(g)); d.taak = { soort: 'bouw', gebouw: g, fase: 'heen' }; thuis.dorp.push(d); }
   const n = Math.min(8, 1 + aantalVan(spel, 'huis'));
   for (let i = 0; i < n; i++) thuis.dorp.push(maakDorpeling(['schildmaagd', 'volva', 'berserker', 'bijlwerper'][i % 4], vrij[(i * 7 + 3) % vrij.length]));
 }
@@ -207,6 +210,7 @@ function draag(d, wat) {
 function kijkNaar(d, q, r) { const { x, z } = hexNaarXZ(q, r), p = d.f.groep.position; d.f.groep.rotation.y = Math.atan2(x - p.x, z - p.z); }
 function volgendeTaak(d) {
   const t = d.taak, g = t.gebouw, hal = spel.gebouwen.find(x => x.type === 'hal');
+  if (t.soort === 'bouw') { if (!(g.bouwTot > Date.now())) { d.taak = null; return null; } t.doel = g; t.actie = '1H_Melee_Attack_Chop'; t.duur = 1.4; t.daarna = 'heen'; t.pak = null; return g; }
   // hout, steen en zakken: in het bos, bij de steengroeve of de markt oppakken, naar de hal brengen
   if (t.fase === 'heen') { t.doel = g; t.actie = t.soort === 'zak' ? 'Interact' : '1H_Melee_Attack_Chop'; t.duur = 2.6; t.daarna = 'terug'; t.pak = t.soort; return g; }
   t.doel = hal; t.actie = 'Interact'; t.duur = 1.2; t.daarna = 'heen'; t.pak = null; return hal;
@@ -257,9 +261,11 @@ function stapThuis(dt) {
   for (const g of spel.gebouwen) {
     const e = thuis.beeld.gebouwen.get(g.id); if (!e) continue;
     if (g.bouwTot > nu) {
-      bouwt = true; thuis.beeld.steigers(g.id, true); thuis.beeld.bouwVoortgang(g.id, 1 - (g.bouwTot - nu) / (BOUWTIJD * 1000));
-      if (Math.random() < dt * 5) w.stof.zet({ x: e.houder.position.x + (Math.random() - 0.5), y: 0.2, z: e.houder.position.z + (Math.random() - 0.5), vy: 0.5, maat: 0.3, groei: 1.5, vervaag: true, duur: 1, r: 0.75, g: 0.68, b: 0.58 });
-    } else if (e.steiger) { thuis.beeld.steigers(g.id, false); stofWolk(e.houder.position.x, e.houder.position.z); geluid.speel('kraak', { volume: 0.5 }); }
+      bouwt = true; const van = g.bouwVan || g.bouwTot - 3200, f = (nu - van) / Math.max(1, g.bouwTot - van);
+      const oud = e.fase, fase = thuis.beeld.bouwFase(g.id, f, g.nieuw);
+      if (oud && fase !== oud) { stofWolk(e.houder.position.x, e.houder.position.z); geluid.speel('kraak', { volume: 0.4 }); }
+      if (Math.random() < dt * 3) w.stof.zet({ x: e.houder.position.x + (Math.random() - 0.5), y: 0.2, z: e.houder.position.z + (Math.random() - 0.5), vy: 0.5, maat: 0.3, groei: 1.5, vervaag: true, duur: 1, r: 0.75, g: 0.68, b: 0.58 });
+    } else if (e.fase && e.fase !== 'klaar') { thuis.beeld.bouwFase(g.id, 1); stofWolk(e.houder.position.x, e.houder.position.z); geluid.speel('kraak', { volume: 0.5 }); geluid.speel('juich', { volume: 0.15 }); zetDorpelingen(); }
   }
   if (bouwt) { hamerKlok -= dt; if (hamerKlok <= 0) { hamerKlok = 0.9 + Math.random() * 0.5; geluid.speel('hamer', { volume: 0.35, variatie: 0.12 }); } }
   // bubbels boven gebouwen waar iets klaar ligt
@@ -321,8 +327,8 @@ function bouwBlad(q, r) {
     const type = el.dataset.type, fout = magBouwen(spel, thuisVorm, type, q, r);
     if (fout === 'geld') { tekort(kosten(type, 1)); return; }
     if (fout) { geluid.speel('doek'); return; }
-    const res = bouw(spel, thuisVorm, type, q, r, Date.now(), BOUWTIJD);
-    if (res.gebouw) { thuis.beeld.zetGebouw(res.gebouw); for (const d of thuis.dorp) if (d.hex.q === q && d.hex.r === r) { const n = [...thuisVorm.land.values()].find(h => vrijeHex(h.q, h.r)); if (n) { d.hex = { q: n.q, r: n.r }; d.pad = []; d.f.groep.position.set(n.x, 0, n.z); } } setTimeout(() => { if (modus === 'thuis') zetDorpelingen(); }, BOUWTIJD * 1000 + 300); thuis.beeld.steigers(res.gebouw.id, true); geluid.speel('hamer', { volume: 0.5 }); stofWolk(...Object.values(hexNaarXZ(q, r))); werkGrondBij(); bewaar(); sluitBlad(); }
+    const res = bouw(spel, thuisVorm, type, q, r, Date.now());
+    if (res.gebouw) { thuis.beeld.zetGebouw(res.gebouw); for (const d of thuis.dorp) if (d.hex.q === q && d.hex.r === r) { const n = [...thuisVorm.land.values()].find(h => vrijeHex(h.q, h.r)); if (n) { d.hex = { q: n.q, r: n.r }; d.pad = []; d.f.groep.position.set(n.x, 0, n.z); } } thuis.beeld.bouwFase(res.gebouw.id, 0, true); zetDorpelingen(); geluid.speel('hamer', { volume: 0.5 }); stofWolk(...Object.values(hexNaarXZ(q, r))); werkGrondBij(); bewaar(); sluitBlad(); }
   }));
 }
 function gebouwBlad(g) {
@@ -351,7 +357,7 @@ function gebouwBlad(g) {
   $('opwaarderen')?.addEventListener('click', () => {
     const f = magOpwaarderen(spel, g); if (f === 'geld') { tekort(k); return; } if (f) return;
     const oudSchepen = spel.schepen.length;
-    opwaarderen(spel, g, Date.now(), BOUWTIJD); thuis.beeld.vernieuwGebouw(g); const natuur = GEBOUWEN[g.type].natuur; if (!natuur) thuis.beeld.steigers(g.id, true);
+    opwaarderen(spel, g, Date.now()); thuis.beeld.vernieuwGebouw(g); const natuur = GEBOUWEN[g.type].natuur; if (!natuur) { thuis.beeld.bouwFase(g.id, 0, false); zetDorpelingen(); }
     if (g.type === 'hal') for (const n of natuurAanvullen(spel, thuisVorm)) thuis.beeld.zetGebouw(n); // grotere hal: nieuw bos of nieuwe steengroeve
     if (spel.schepen.length !== oudSchepen) zetSchepenThuis();
     geluid.speel(natuur ? (g.type === 'zagerij' ? 'bijl' : 'steen') : 'hamer', { volume: 0.5 }); if (natuur) zetDorpelingen(); werkGrondBij(); bewaar(); sluitBlad();
@@ -390,8 +396,8 @@ function schipBlad(i) {
     spel.schepen[i] = soort; bewaar(); zetSchepenThuis(); geluid.speel('strijdkreet', { volume: 0.4 }); schipBlad(i);
   }));
 }
-const TOCHT_LEVEL = LEVELS.findIndex(l => l.naam === 'De eerste tocht');
-function zeeOpSlot() { return spel.level < TOCHT_LEVEL && !Object.keys(spel.verslagen).length; }
+function zeeOpSlot() { return !heeftHal(spel); }
+const plunderOpSlot = () => spel.level < 1; // plunderen pas vanaf level 2 (eerst je dorp)
 $('naarZee').addEventListener('click', () => {
   geluid.start(); if (zeeOpSlot()) { const b = $('naarZee'); b.classList.remove('schud'); void b.offsetWidth; b.classList.add('schud'); geluid.speel('doek'); levelKaart(); return; }
   geluid.speel('hoorn', { volume: 0.5 }); naarKaart();
@@ -426,17 +432,19 @@ function naarKaart() {
     if (!zien.has(e.id)) { wolken(e.x, e.z); continue; }
     const d = vijandData(e);
     const verslagen = !!spel.verslagen[e.id];
-    const b = new EilandBeeld(w, { vorm: d.vorm, natuur: d.natuur, team: 'red', x: e.x, z: e.z, schaal: KAART_SCHAAL });
+    const eigen = e.soort === 'leeg' && spel.bezit?.[e.id];
+    const b = new EilandBeeld(w, { vorm: d.vorm, natuur: d.natuur, team: eigen ? 'blue' : 'red', x: e.x, z: e.z, schaal: KAART_SCHAAL });
     d.gebouwen.forEach((g, i) => b.zetGebouw({ ...g, id: e.id + i }));
-    if (verslagen) { const v = w.kloon('flag_blue'); v.scale.setScalar(4.5); v.position.set(e.x + 0.4, 0, e.z + 0.2); w.groep.add(v); }
+    if (eigen) b.zetGebouw({ id: e.id + 'h', type: 'huis', niveau: 1, q: 0, r: 0 });
+    if (verslagen || eigen) { const v = w.kloon('flag_blue'); v.scale.setScalar(4.5); v.position.set(e.x + 0.4, 0, e.z + 0.2); w.groep.add(v); }
     for (const h of d.vorm.land.values()) kust.push({ x: e.x + h.x * KAART_SCHAAL, z: e.z + h.z * KAART_SCHAAL, straal: 0.9 });
-    kaartEilanden.push({ e, b, straal: 6 * KAART_SCHAAL + 1.2 });
+    kaartEilanden.push({ e, b, straal: (e.soort === 'leeg' ? 3 : 6) * KAART_SCHAAL + 1.2 });
   }
   // een paar wolken voor de sfeer, verder weg
   for (let i = 0; i < 10; i++) { const a = i * 0.63, r = 38 + (i % 3) * 6; wolken(Math.cos(a) * r, Math.sin(a) * r * 0.8, 1); }
   w.zetKust(kust, { x: -60, z: -60, b: 120 });
   w.kijk.min = 12; w.kijk.max = 62; w.kijk.grens = 34; w.kijk.mx = 4; w.kijk.mz = 4;
-  const volgende = EILANDEN.find(e => zien.has(e.id) && !spel.verslagen[e.id] && e.soort === 'jarl');
+  const volgende = plunderOpSlot() ? null : EILANDEN.find(e => zien.has(e.id) && !spel.verslagen[e.id] && e.soort === 'jarl');
   w.zetKijk(volgende ? volgende.x * 0.5 : 0, volgende ? volgende.z * 0.5 + 2 : 2, innerWidth < innerHeight ? 44 : 34, true);
   w.tik = tikKaart; w.elkeFrame.add(stapKaart);
   $('naarHuis').querySelector('img').src = BEELD.g_hal;
@@ -471,6 +479,7 @@ function tikKaart(x, z) {
   eilandBlad(best);
 }
 function eilandBlad(e) {
+  if (e.soort === 'leeg') return eilandjeBlad(e);
   const d = vijandData(e), winter = spel.seizoen === 'winter', keer = spel.verslagen[e.id] || 0;
   const b = buit(e), f = keer ? 0.35 : 1;
   const hoofd = e.soort === 'klooster' ? 'r_klooster' : 'r_hal';
@@ -480,9 +489,30 @@ function eilandBlad(e) {
     <button class="groteKnop" id="schatting" ${Object.values(sch).some(v => v > 0) ? '' : 'disabled'}><img src="${BEELD.kist}" alt="">Ophalen</button>` : '';
   openBlad(`<div class="kop"><img src="${BEELD[hoofd]}" alt=""><div><h2>${e.soort === 'klooster' ? 'Klooster' : 'Jarl ' + e.naam}</h2>${schilden}</div></div>
     ${schHtml}<div class="maakt" style="justify-content:center">${prijsHtml(Object.fromEntries(Object.entries(b).map(([k, v]) => [k, Math.round(v * f)])))}</div>
-    <button class="groteKnop" id="plunder" ${winter ? 'disabled' : ''}>${winter ? ic('sneeuw') : `<img src="${BEELD.schip}" alt="">`}Plunder</button>`);
+    <button class="groteKnop" id="plunder" ${winter || plunderOpSlot() ? 'disabled' : ''}>${winter ? ic('sneeuw') : plunderOpSlot() ? ic('slot') : `<img src="${BEELD.schip}" alt="">`}${plunderOpSlot() ? 'Plunderen vanaf level 2' : 'Plunder'}</button>`);
   w.zetKijk(e.x, e.z + 3, w.kijk.afstand);
   $('plunder').addEventListener('click', () => startStrijd(e));
+  $('schatting')?.addEventListener('click', () => {
+    const r = haalSchatting(spel, e); if (!r) return;
+    const p = w.naarScherm(e.x, 1, e.z); let i = 0; for (const [g, v] of Object.entries(r)) if (v > 0) setTimeout(() => zweef(p.x - 30 + i++ * 30, p.y, g, v), i * 150);
+    geluid.speel('munten', { volume: 0.7 }); werkGrondBij(true); bewaar(); sluitBlad();
+  });
+}
+// Onbewoond eilandje rond je fjord: in bezit nemen (een paar mensen en een huis), daarna levert het elk uur hout en steen
+function eilandjeBlad(e) {
+  const eigen = spel.bezit?.[e.id], sch = eigen ? schattingKlaar(spel, e) : null, per = schattingPerUur(e);
+  const fout = magInBezit(spel, e);
+  openBlad(`<div class="kop"><img src="${BEELD.g_huis}" alt="" class="${eigen ? '' : 'grijs'}"><div><h2>${e.naam}</h2></div></div>
+    <div class="maakt" style="justify-content:center">${prijsHtml(per)}<span>/uur</span></div>
+    ${eigen ? `<div class="maakt" style="justify-content:center"><img src="${BEELD.kist}" alt="" style="width:44px;height:44px">${prijsHtml(sch)}</div>
+      <button class="groteKnop" id="schatting" ${Object.values(sch).some(v => v > 0) ? '' : 'disabled'}><img src="${BEELD.kist}" alt="">Ophalen</button>`
+    : `<button class="groteKnop" id="bezit" ${fout === 'hal' ? 'disabled' : ''}><img src="${BEELD.schip}" alt="">In bezit nemen ${prijsHtml(e.prijs, spel)}</button>`}`);
+  w.zetKijk(e.x, e.z + 3, w.kijk.afstand);
+  $('bezit')?.addEventListener('click', () => {
+    const f = magInBezit(spel, e); if (f === 'geld') { tekort(e.prijs); return; } if (f) return;
+    neemInBezit(spel, e); bewaar(); werkGrondBij(); geluid.speel('hoorn', { volume: 0.6 }); geluid.speel('strijdkreet', { volume: 0.4 }); sluitBlad();
+    const zelfde = { x: w.kijk.x, z: w.kijk.z, a: w.kijk.afstand }; naarKaart(); w.zetKijk(zelfde.x, zelfde.z, zelfde.a, true);
+  });
   $('schatting')?.addEventListener('click', () => {
     const r = haalSchatting(spel, e); if (!r) return;
     const p = w.naarScherm(e.x, 1, e.z); let i = 0; for (const [g, v] of Object.entries(r)) if (v > 0) setTimeout(() => zweef(p.x - 30 + i++ * 30, p.y, g, v), i * 150);
@@ -626,17 +656,22 @@ function toonUitslag() {
 function werkLevelBij() {
   if (!spel) return; const s = levelStand(spel), pil = $('levelPil');
   if (s.uit) { pil.querySelector('img').src = BEELD.kist; pil.querySelector('b').textContent = 'Alle levels gehaald'; pil.querySelector('s').style.width = '100%'; pil.classList.remove('klaar'); return; }
-  pil.querySelector('img').src = BEELD[s.l.beeld]; pil.querySelector('b').textContent = `Level ${s.level + 1} · ${s.l.doel}`;
+  const t = s.volgende || s.taken[s.taken.length - 1];
+  pil.querySelector('img').src = BEELD[t.beeld]; pil.querySelector('b').textContent = `Level ${s.level + 1} · ${s.nu}/${s.nodig} · ${t.doel}`;
   pil.querySelector('s').style.width = Math.round(s.nu / s.nodig * 100) + '%'; pil.classList.toggle('klaar', s.klaar);
-  // gehaald: na een tel een feestje, maar niet midden in iets anders
+  // een taak af: even oplichten en een hoorntje
+  if (vorigeTaken !== null && s.nu > vorigeTaken && s.level === vorigLevel) { pil.classList.remove('taakAf'); void pil.offsetWidth; pil.classList.add('taakAf'); geluid.speel('hoorn', { volume: 0.35, toon: 1.2 }); }
+  vorigeTaken = s.nu; vorigLevel = s.level;
+  // alle taken af: na een tel een feestje, maar niet midden in iets anders
   if (s.klaar && modus === 'thuis' && $('blad').classList.contains('verborgen') && !feestGepland) { feestGepland = true; setTimeout(() => { feestGepland = false; if (modus === 'thuis' && $('blad').classList.contains('verborgen') && $('intro').classList.contains('verborgen')) levelFeest(); }, 900); }
 }
-let feestGepland = false;
+let feestGepland = false, vorigeTaken = null, vorigLevel = null;
 function levelKaart() {
   const s = levelStand(spel); if (s.uit) { openBlad(`<div class="levelKaart"><img class="groot" src="${BEELD.kist}" alt=""><h2>Koning van het noorden</h2></div>`); return; }
   if (s.klaar) { levelFeest(); return; }
-  openBlad(`<div class="levelKaart"><div class="nr">Level ${s.level + 1}</div><h2>${s.l.naam}</h2><img class="groot" src="${BEELD[s.l.beeld]}" alt="">
-    ${VERHAAL[s.level] ? `<p class="verhaal">${VERHAAL[s.level]}</p>` : ''}<div class="doel">${s.l.doel}</div><div class="balkje"><i style="width:${Math.round(s.nu / s.nodig * 100)}%"></i></div>
+  const rijen = s.taken.map(t => `<div class="taak ${t.klaar ? 'af' : ''}"><img src="${BEELD[t.beeld]}" alt=""><div class="midden"><div>${t.doel}</div>${t.nodig > 1 && !t.klaar ? `<div class="balkje"><i style="width:${Math.round(t.nu / t.nodig * 100)}%"></i></div>` : ''}</div><span class="vink">${t.klaar ? ic('vink') : t.nodig > 1 ? t.nu + '/' + t.nodig : ''}</span></div>`).join('');
+  openBlad(`<div class="levelKaart"><div class="nr">Level ${s.level + 1}</div><h2>${s.l.naam}</h2>
+    <p class="verhaal">${s.l.verhaal}</p><div class="taken">${rijen}</div>
     <div class="prijsRij">${prijsHtml(s.l.beloning)}</div><button class="groteKnop" id="levelOk">Aan de slag</button></div>`);
   $('levelOk').addEventListener('click', sluitBlad);
 }
@@ -659,11 +694,15 @@ function wijsDoel() {
   // geeft { x, y } op het scherm, of { el } voor een knop die moet oplichten, of null
   if (!spel || intro || !(modus === 'thuis' || modus === 'kaart') || !$('menu').classList.contains('verborgen') || !$('begin').classList.contains('verborgen')) return null;
   const s = levelStand(spel); if (s.uit || s.klaar) return null;
-  const [soort, wat] = (HINT[s.level] || '').split(':');
+  const [soort, wat] = (s.volgende?.hint || '').split(':');
   const bladOpen = !$('blad').classList.contains('verborgen');
   const opTegel = (q, r, y = 0.4) => { const { x, z } = hexNaarXZ(q, r); const p = w.naarScherm(x, y, z); return { x: p.x, y: p.y }; };
   const gebouw = (type) => spel.gebouwen.find(g => g.type === type && !(g.bouwTot > Date.now()));
   if (modus === 'kaart') {
+    if (soort === 'bezit') {
+      if (bladOpen) return { el: $('bezit') };
+      const e = EILANDEN.find(x => x.soort === 'leeg' && !spel.bezit?.[x.id]); if (!e) return null; const p = w.naarScherm(e.x, 0.5, e.z); return { x: p.x, y: p.y };
+    }
     if (soort === 'plunder') {
       if (bladOpen) return { el: $('plunder') };
       const id = wat.split(',').find(i => !spel.verslagen[i]); const e = EILANDEN.find(x => x.id === id);
@@ -686,8 +725,9 @@ function wijsDoel() {
     for (const [id, b] of thuis?.bubbels || []) return { x: parseFloat(b.style.left), y: parseFloat(b.style.top) - 50 };
     const g = spel.gebouwen.find(g => GEBOUWEN[g.type].maakt === 'hout'); return g ? opTegel(g.q, g.r, 1) : null;
   }
+  if (soort === 'bezit') return bladOpen ? null : { el: $('naarZee') };
   if (soort === 'werkman') {
-    const g = spel.gebouwen.filter(x => x.type === wat).sort((a, b) => Math.hypot(...Object.values(hexNaarXZ(a.q, a.r))) - Math.hypot(...Object.values(hexNaarXZ(b.q, b.r))))[0]; if (!g) return null;
+    const g = spel.gebouwen.filter(x => GEBOUWEN[x.type].natuur && (wat ? x.type === wat : x.niveau < halNiveau(spel))).sort((a, b) => Math.hypot(...Object.values(hexNaarXZ(a.q, a.r))) - Math.hypot(...Object.values(hexNaarXZ(b.q, b.r))))[0]; if (!g) return null;
     if (bladOpen) return { el: $('opwaarderen') || null }; return opTegel(g.q, g.r, 1.2);
   }
   if (soort === 'op') { const g = gebouw(wat); if (!g) return null; if (bladOpen) return { el: $('opwaarderen') }; return opTegel(g.q, g.r, 1.6); }

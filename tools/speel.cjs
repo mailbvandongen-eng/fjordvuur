@@ -31,22 +31,35 @@ const ok = (v, wat) => { if (!v) { console.log('FOUT:', wat); process.exitCode =
   let s = await staat(); ok(s.modus === 'thuis', 'thuis na spelen');
   ok(s.spel.gebouwen.every(g => ['zagerij', 'groeve'].includes(g.type) && g.niveau === 0), 'leeg eiland: alleen bos en steen, zonder werklui');
   ok(await p.evaluate(() => document.getElementById('naarZee').classList.contains('dicht')), 'zee nog op slot');
-  const feest = async (naam) => { await p.waitForSelector('#levelVerder', { timeout: 15000 }).catch(() => {}); ok(await p.isVisible('#levelVerder'), naam + ' gehaald'); await p.click('#levelVerder'); await p.waitForTimeout(400); await p.click('#levelOk'); await p.waitForTimeout(300); };
+  const snelKlaar = () => p.evaluate(() => { for (const g of window.fjord.staat.spel.gebouwen) if (g.bouwTot > Date.now()) { g.bouwVan = Date.now() - 1000; g.bouwTot = Date.now() + 2500; } });
   await tik(0, 0); await p.waitForTimeout(500); await foto('03-bouwblad');
   ok(await p.isVisible('#blad'), 'bouwblad open');
   ok(await p.locator('.kaartje[data-type="zagerij"], .kaartje[data-type="groeve"]').count() === 0, 'bos en steengroeve staan niet in het bouwmenu');
   ok(await p.locator('.kaartje[data-type="hal"]:not(.dicht)').count() === 1 && await p.locator('.kaartje[data-type="huis"] .slot').count() === 1, 'eerst alleen de hal, de rest op slot');
-  await p.click('.kaartje[data-type="hal"]'); await p.waitForTimeout(800); await foto('04-steigers'); await feest('hal');
-  await tik(2, 0); await p.waitForTimeout(500); await p.click('.kaartje[data-type="huis"]'); await feest('huis');
+  await p.click('.kaartje[data-type="hal"]'); await p.waitForTimeout(1500);
+  s = await staat(); const hal = s.spel.gebouwen.find(g => g.type === 'hal'); ok(hal && hal.bouwTot - Date.now() > 100000, 'de hal bouwen duurt minuten');
+  await p.evaluate(() => window.fjord.w.zetKijk(0, 1, 9, true)); await p.waitForTimeout(800); await foto('04-fase-grond');
+  await p.evaluate(() => { const g = window.fjord.staat.spel.gebouwen.find(g => g.type === 'hal'); g.bouwVan = Date.now() - 60000; g.bouwTot = Date.now() + 60000; }); await p.waitForTimeout(800); await foto('04a-fase-geraamte');
+  await p.evaluate(() => { const g = window.fjord.staat.spel.gebouwen.find(g => g.type === 'hal'); g.bouwVan = Date.now() - 110000; g.bouwTot = Date.now() + 10000; }); await p.waitForTimeout(800); await foto('04b-fase-steigers');
+  await snelKlaar(); await p.waitForTimeout(3500); await foto('04c-hal-klaar');
+  s = await staat(); ok(s.level.nu === 1 && s.level.level === 0, 'taak 1 af, nog in level 1 (' + s.level.nu + '/' + s.level.nodig + ')');
+  await p.evaluate(() => window.fjord.w.zetKijk(0, 2, 30, true));
+  await tik(2, 0); await p.waitForTimeout(500); await p.click('.kaartje[data-type="huis"]'); await snelKlaar(); await p.waitForTimeout(3500);
   s = await staat(); const bos = s.spel.gebouwen.find(g => g.type === 'zagerij'), gr = s.spel.gebouwen.find(g => g.type === 'groeve');
   const xz = (g) => [2 * g.q + g.r, Math.sqrt(3) * g.r];
-  await tik(...xz(bos)); await p.waitForTimeout(500); await foto('04b-bos'); ok((await p.textContent('#opwaarderen')).includes('Werkman'), 'bos: werkman aanstellen');
-  await p.click('#opwaarderen'); await feest('houthakker');
-  await tik(...xz(gr)); await p.waitForTimeout(500); await p.click('#opwaarderen'); await feest('steenhouwer');
+  await tik(...xz(bos)); await p.waitForTimeout(500); await foto('04d-bos'); ok((await p.textContent('#opwaarderen')).includes('Werkman'), 'bos: werkman aanstellen');
+  await p.click('#opwaarderen'); await p.waitForTimeout(400);
+  await tik(...xz(gr)); await p.waitForTimeout(500); await p.click('#opwaarderen'); await p.waitForTimeout(400);
   s = await staat(); ok(s.spel.gebouwen.filter(g => g.niveau > 0 && ['zagerij', 'groeve'].includes(g.type)).length === 2, 'twee werklui aan het werk');
-  await p.waitForTimeout(3500); await foto('05-klaar');
+  await p.click('#levelPil'); await p.waitForTimeout(500); await foto('04e-takenlijst'); ok(await p.locator('.taak.af').count() >= 2, 'takenlijst met vinkjes'); await p.click('#levelOk');
+  await p.waitForTimeout(3000); await foto('05-klaar');
+  // eilandje in bezit nemen
+  await p.evaluate(() => { window.fjord.staat.spel.grond = { hout: 900, steen: 600, zilver: 300 }; });
+  await p.click('#naarZee'); await p.waitForTimeout(1500); await tik(-7.5, -1.5); await p.waitForTimeout(600); await foto('05b-eilandje');
+  ok(await p.isVisible('#bezit'), 'eilandje: in bezit nemen'); await p.click('#bezit'); await p.waitForTimeout(1200); await foto('05c-in-bezit');
+  s = await staat(); ok(s.spel.bezit?.e0, 'eilandje is van jou'); await p.click('#naarHuis'); await p.waitForTimeout(800);
   // door naar de eerste tocht
-  await p.evaluate(() => { window.fjord.staat.spel.level = 7; window.fjord.staat.spel.grond = { hout: 2000, steen: 2000, zilver: 500 }; });
+  await p.evaluate(() => { window.fjord.staat.spel.level = 1; window.fjord.staat.spel.grond = { hout: 2000, steen: 2000, zilver: 500 }; });
   // 2. gebouw openen (de hal)
   await p.click('#menuKnop'); await p.click('#menuVerder'); await tik(0, 0); await p.waitForTimeout(500); await foto('06-hal'); ok(await p.isVisible('#opwaarderen'), 'hal-blad met opwaardeerknop');
   await p.click('#bladDicht');

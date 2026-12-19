@@ -11,7 +11,7 @@ const MODELLEN = [
   'trees_A_large', 'trees_A_medium', 'trees_B_large', 'trees_B_medium', 'tree_single_A', 'tree_single_B', 'rock_single_A', 'rock_single_C', 'rock_single_E',
   'hills_A_trees', 'hills_B_trees', 'mountain_A_grass_trees', 'mountain_B_grass', 'cloud_big', 'cloud_small',
   'tent', 'weaponrack', 'resource_lumber', 'resource_stone', 'barrel', 'crate_A_big', 'crate_long_A', 'sack', 'flag_blue', 'flag_red', 'target', 'wheelbarrow',
-  'projectile_catapult', 'fence_wood_straight', 'destroyed', 'scaffolding', 'dirt', 'grain',
+  'projectile_catapult', 'fence_wood_straight', 'destroyed', 'scaffolding', 'dirt', 'grain', 'stage_A', 'stage_B', 'stage_C',
   'munten', 'kist', 'langschip', 'raaf', 'helm',
 ];
 for (const kl of ['blue', 'red']) for (const g of ['tavern', 'lumbermill', 'mine', 'market', 'blacksmith', 'tower_A', 'tower_catapult', 'barracks', 'home_A', 'home_B', 'well', 'church', 'windmill']) MODELLEN.push(`${g}_${kl}`);
@@ -215,7 +215,7 @@ export class Wereld {
       g.scene.traverse(o => {
         if (!o.isMesh) return;
         o.castShadow = true; o.receiveShadow = true;
-        if (!o.material.map && /^(hex_|trees|tree_|rock|hills|mountain|cloud|tent|weapon|resource|barrel|crate|sack|flag|target|wheel|projectile|fence|destroyed|scaffold|dirt|grain|tavern|lumber|mine|market|black|tower|barracks|home|well|church|windmill)/.test(naam)) o.material = this.atlasMat;
+        if (!o.material.map && /^(hex_|trees|tree_|rock|hills|mountain|cloud|tent|weapon|resource|barrel|crate|sack|flag|target|wheel|projectile|fence|destroyed|scaffold|dirt|grain|stage_|tavern|lumber|mine|market|black|tower|barracks|home|well|church|windmill)/.test(naam)) o.material = this.atlasMat;
       });
       this.mod[naam] = g; voortgang?.(++klaar / MODELLEN.length);
     }));

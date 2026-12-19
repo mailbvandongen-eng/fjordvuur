@@ -52,7 +52,10 @@ export const AANTAL = {
 };
 export const BOUWBAAR = Object.keys(AANTAL).filter(t => t !== 'hal' && !GEBOUWEN[t].natuur);
 export const NATUUR = Object.keys(AANTAL).filter(t => GEBOUWEN[t].natuur);
-export const BOUWTIJD = 3.2; // seconden: steigers en hamers, geen wachttijd om te kopen
+export const BOUWTIJD = 3.2; // (oud) alleen nog als terugval
+// Bouwen kost echte tijd, in fases (Bob 20-12: 'het bouwen gaat veel te snel'). Seconden voor niveau 1; verbeteren duurt langer.
+const BOUW_S = { hal: 150, huis: 50, markt: 70, smidse: 90, bron: 70, toren: 70, werp: 90, wacht: 110 };
+export const bouwtijd = (type, niveau = 1) => Math.round((BOUW_S[type] || 60) * (niveau === 1 ? 1 : 0.6 + 0.5 * niveau));
 
 export function kosten(type, niveau) { // kosten om naar dit niveau te gaan (1 = nieuw bouwen)
   if (type === 'hal' && niveau === 1) return { hout: 200, steen: 120 }; // de eerste hal: van wat je op de boot meenam
@@ -99,6 +102,8 @@ export function eilandLijst() {
     lijst.push({ id: 'j' + i, soort: 'jarl', naam: JARLS[i], sterkte: i + 1, x: Math.cos(hoek) * afst, z: Math.sin(hoek) * afst * 0.8, zaad: 1000 + i * 77 });
   }
   // kloosters: weinig verdediging, veel zilver
+  // onbewoonde eilandjes rond je fjord: in bezit nemen (hoofdstuk 1), daarna leveren ze hout en steen
+  for (const [i, [x, z]] of [[-7.5, -1.5], [-3, 7], [5, -10.5]].entries()) lijst.push({ id: 'e' + i, soort: 'leeg', naam: ['Berkenholm', 'Meeuwenklip', 'Zandvik'][i], sterkte: 1, x, z, zaad: 7000 + i * 13, prijs: [{ hout: 200, steen: 100 }, { hout: 350, steen: 200 }, { hout: 500, steen: 300, zilver: 100 }][i] });
   for (const [i, [x, z]] of [[-2, -11], [17, -12], [11, 23]].entries()) lijst.push({ id: 'k' + i, soort: 'klooster', naam: 'Klooster', sterkte: 2 + i * 3, x, z, zaad: 5000 + i * 31 });
   return lijst;
 }
@@ -106,7 +111,7 @@ export function eilandLijst() {
 export function zichtbaar(eilanden, verslagen) {
   const jarls = eilanden.filter(e => e.soort === 'jarl'), n = jarls.filter(e => verslagen[e.id]).length;
   const kl = eilanden.filter(e => e.soort === 'klooster');
-  return new Set([...jarls.slice(0, n + 2).map(e => e.id), ...kl.filter((e, i) => i === 0 || n >= i * 3).map(e => e.id)]);
+  return new Set([...jarls.slice(0, n + 2).map(e => e.id), ...kl.filter((e, i) => i === 0 || n >= i * 3).map(e => e.id), ...eilanden.filter(e => e.soort === 'leeg').map(e => e.id)]);
 }
 export function buit(eiland) {
   const s = eiland.sterkte;
@@ -118,27 +123,55 @@ export function buit(eiland) {
 const verslagen = (s, ids) => ids.filter(id => s.verslagen[id]).length;
 const telType = (s, t, niv = 1) => s.gebouwen.filter(g => g.type === t && g.niveau >= niv && !(g.bouwTot > Date.now())).length;
 const hal = (s) => (s.gebouwen.find(g => g.type === 'hal') || { niveau: 1 }).niveau;
+const bezet = (s) => s.gebouwen.filter(g => GEBOUWEN[g.type].natuur).reduce((t, g) => t + g.niveau, 0);
+const inBezit = (s, ids) => ids.filter(id => s.bezit?.[id]).length;
+const T = (doel, beeld, hint, tel) => ({ doel, beeld, hint, tel });
+// Levels zijn hoofdstukken met een lijst taken (Bob 20-12: 'level 1 mag een uur duren: bouw een dorp op').
 export const LEVELS = [
-  { naam: 'Aan land', doel: 'Bouw je mede-hal', beeld: 'g_hal', tel: s => [Math.min(1, telType(s, 'hal')), 1], beloning: { hout: 150, steen: 100 } },
-  { naam: 'Een dak', doel: 'Bouw een woonhuis voor je werklui', beeld: 'g_huis', tel: s => [Math.min(1, telType(s, 'huis')), 1], beloning: { hout: 100 } },
-  { naam: 'Houthakkers', doel: 'Zet een werkman aan het werk in het bos', beeld: 'g_zagerij', tel: s => [Math.min(1, telType(s, 'zagerij')), 1], beloning: { steen: 80 } },
-  { naam: 'Steenhouwers', doel: 'Zet een werkman aan het werk in de steengroeve', beeld: 'g_groeve', tel: s => [Math.min(1, telType(s, 'groeve')), 1], beloning: { hout: 120 } },
-  { naam: 'Het eerste dorp', doel: 'Bouw een tweede woonhuis', beeld: 'g_huis', tel: s => [Math.min(2, telType(s, 'huis')), 2], beloning: { steen: 150 } },
-  { naam: 'Hout voor de winter', doel: 'Haal 300 hout op uit het bos', beeld: 'hout', tel: s => [Math.min(300, s.stats?.hout || 0), 300], beloning: { zilver: 100 } },
-  { naam: 'De wacht', doel: 'Bouw een uitkijktoren', beeld: 'g_toren', tel: s => [Math.min(1, telType(s, 'toren')), 1], beloning: { zilver: 80 } },
-  { naam: 'De eerste tocht', doel: 'Plunder het eiland van Jarl Ragnvald', beeld: 'r_hal', tel: s => [verslagen(s, ['j0']), 1], beloning: { hout: 200, steen: 200 } },
-  { naam: 'Zilver uit het klooster', doel: 'Plunder het klooster', beeld: 'r_klooster', tel: s => [verslagen(s, ['k0']), 1], beloning: { zilver: 200 } },
-  { naam: 'Een grotere hal', doel: 'Maak je mede-hal niveau 2', beeld: 'g_hal', tel: s => [Math.min(2, hal(s)), 2], beloning: { hout: 300, steen: 300 } },
-  { naam: 'Het vuur van de smid', doel: 'Bouw een smidse en maak een krijger sterker', beeld: 'g_smidse', tel: s => [Math.min(1, Object.values(s.smidse).reduce((a, b) => a + b, 0)), 1], beloning: { zilver: 250 } },
-  { naam: 'Twee jarls', doel: 'Versla Jarl Sigrun en Jarl Hallbjorn', beeld: 'r_hal', tel: s => [verslagen(s, ['j1', 'j2']), 2], beloning: { hout: 500, steen: 500 } },
-  { naam: 'De lange winter', doel: 'Houd je eiland in de winter', beeld: 'g_toren', tel: s => [Math.min(1, s.stats?.winterGehouden || 0), 1], beloning: { zilver: 400 } },
-  { naam: 'Jarl van de fjord', doel: 'Maak je mede-hal niveau 3', beeld: 'g_hal', tel: s => [Math.min(3, hal(s)), 3], beloning: { hout: 800, steen: 800 } },
-  { naam: 'Jarl Thyra', doel: 'Versla Jarl Thyra', beeld: 'r_hal', tel: s => [verslagen(s, ['j3']), 1], beloning: { zilver: 600 } },
-  { naam: 'Het oosten', doel: 'Versla Jarl Eystein en Jarl Gunnhild', beeld: 'r_hal', tel: s => [verslagen(s, ['j4', 'j5']), 2], beloning: { hout: 1200, steen: 1200 } },
-  { naam: 'Rijk aan zilver', doel: 'Plunder alle drie de kloosters', beeld: 'r_klooster', tel: s => [verslagen(s, ['k0', 'k1', 'k2']), 3], beloning: { zilver: 1200 } },
-  { naam: 'De grote hal', doel: 'Maak je mede-hal niveau 5', beeld: 'g_hal', tel: s => [Math.min(5, hal(s)), 5], beloning: { hout: 2000, steen: 2000 } },
-  { naam: 'Ketil en Asta', doel: 'Versla Jarl Ketil en Jarl Asta', beeld: 'r_hal', tel: s => [verslagen(s, ['j6', 'j7']), 2], beloning: { zilver: 1500 } },
-  { naam: 'Koning van het noorden', doel: 'Versla Jarl Brand en Jarl Ulfhild', beeld: 'r_hal', tel: s => [verslagen(s, ['j8', 'j9']), 2], beloning: { zilver: 3000 } },
+  { naam: 'Een dorp in de fjord', verhaal: 'Je schepen liggen op het strand van een leeg eiland. Er is bos en steen, maar nog geen dorp. Bouw een dorp op en neem de eilandjes rond je fjord in bezit.',
+    taken: [
+      T('Bouw je mede-hal', 'g_hal', 'bouw:hal', s => [Math.min(1, telType(s, 'hal')), 1]),
+      T('Bouw twee woonhuizen', 'g_huis', 'bouw:huis', s => [Math.min(2, telType(s, 'huis')), 2]),
+      T('Zet vier werklui aan het werk', 'k_berserker', 'werkman', s => [Math.min(4, bezet(s)), 4]),
+      T('Bouw een markt', 'g_markt', 'bouw:markt', s => [Math.min(1, telType(s, 'markt')), 1]),
+      T('Bouw twee uitkijktorens', 'g_toren', 'bouw:toren', s => [Math.min(2, telType(s, 'toren')), 2]),
+      T('Haal 1500 hout binnen', 'hout', 'ophalen', s => [Math.min(1500, s.stats?.hout || 0), 1500]),
+      T('Haal 1000 steen binnen', 'steen', 'ophalen', s => [Math.min(1000, s.stats?.steen || 0), 1000]),
+      T('Neem de drie eilandjes in bezit', 'g_huis', 'bezit', s => [inBezit(s, ['e0', 'e1', 'e2']), 3]),
+      T('Maak je mede-hal niveau 2', 'g_hal', 'op:hal', s => [Math.min(2, hal(s)), 2]),
+    ], beloning: { hout: 600, steen: 600, zilver: 300 } },
+  { naam: 'Het eerste leger', verhaal: 'Je dorp staat. Nu wil je meer. Bouw een leger op en val de jarl op het eiland hiernaast binnen.',
+    taken: [
+      T('Bouw een smidse', 'g_smidse', 'bouw:smidse', s => [Math.min(1, telType(s, 'smidse')), 1]),
+      T('Maak een krijger sterker in de smidse', 'k_schildmaagd', 'smidse', s => [Math.min(1, Object.values(s.smidse).reduce((a, b) => a + b, 0)), 1]),
+      T('Plunder het eiland van Jarl Ragnvald', 'r_hal', 'plunder:j0', s => [verslagen(s, ['j0']), 1]),
+      T('Plunder het klooster', 'r_klooster', 'plunder:k0', s => [verslagen(s, ['k0']), 1]),
+      T('Houd je eiland in de winter', 'g_toren', 'winter', s => [Math.min(1, s.stats?.winterGehouden || 0), 1]),
+      T('Maak je mede-hal niveau 3', 'g_hal', 'op:hal', s => [Math.min(3, hal(s)), 3]),
+    ], beloning: { hout: 1200, steen: 1200, zilver: 600 } },
+  { naam: 'De jarls van het westen', verhaal: 'Sigrun, Hallbjorn en Thyra hebben gehoord wat je deed. Ze bouwen torens. Kom ze voor.',
+    taken: [
+      T('Versla Jarl Sigrun', 'r_hal', 'plunder:j1', s => [verslagen(s, ['j1']), 1]),
+      T('Versla Jarl Hallbjorn', 'r_hal', 'plunder:j2', s => [verslagen(s, ['j2']), 1]),
+      T('Versla Jarl Thyra', 'r_hal', 'plunder:j3', s => [verslagen(s, ['j3']), 1]),
+      T('Bouw een werptoren', 'g_werp', 'bouw:werp', s => [Math.min(1, telType(s, 'werp')), 1]),
+      T('Maak je mede-hal niveau 4', 'g_hal', 'op:hal', s => [Math.min(4, hal(s)), 4]),
+    ], beloning: { hout: 2000, steen: 2000, zilver: 1000 } },
+  { naam: 'Het oosten', verhaal: 'In het oosten wonen de machtigste jarls. Hun eilanden zijn groot en goed verdedigd.',
+    taken: [
+      T('Versla Jarl Eystein', 'r_hal', 'plunder:j4', s => [verslagen(s, ['j4']), 1]),
+      T('Versla Jarl Gunnhild', 'r_hal', 'plunder:j5', s => [verslagen(s, ['j5']), 1]),
+      T('Versla Jarl Ketil', 'r_hal', 'plunder:j6', s => [verslagen(s, ['j6']), 1]),
+      T('Plunder alle drie de kloosters', 'r_klooster', 'plunder:k0,k1,k2', s => [verslagen(s, ['k0', 'k1', 'k2']), 3]),
+      T('Bouw een wachthuis', 'g_wacht', 'bouw:wacht', s => [Math.min(1, telType(s, 'wacht')), 1]),
+      T('Maak je mede-hal niveau 5', 'g_hal', 'op:hal', s => [Math.min(5, hal(s)), 5]),
+    ], beloning: { hout: 3000, steen: 3000, zilver: 2000 } },
+  { naam: 'Koning van het noorden', verhaal: 'Nog drie jarls staan tussen jou en de troon van het noorden.',
+    taken: [
+      T('Versla Jarl Asta', 'r_hal', 'plunder:j7', s => [verslagen(s, ['j7']), 1]),
+      T('Versla Jarl Brand', 'r_hal', 'plunder:j8', s => [verslagen(s, ['j8']), 1]),
+      T('Versla Jarl Ulfhild', 'r_hal', 'plunder:j9', s => [verslagen(s, ['j9']), 1]),
+    ], beloning: { zilver: 5000 } },
 ];
 
 // Verdedigers die uit een gebouw komen als er aanvallers in de buurt zijn. n = niveau van de hal van dat eiland.
@@ -149,26 +182,4 @@ export const VERDEDIGERS = {
   wacht: (n) => ['schildmaagd', ...rij('berserker', 1 + Math.floor(n / 4))],
 };
 
-// Korte opdracht per level, zoals een missie in een campagne (B1, hooguit twee zinnen)
-export const VERHAAL = [
-  'Je schepen liggen op het strand van een leeg eiland. Er is bos en steen, maar nog geen dorp. Begin met een hal.',
-  'Wie gaat er werken? Bouw eerst een huis. Elk huis geeft je twee werklui.',
-  'Het bos staat vol bomen, maar zonder houthakker komt er geen hout. Tik op het bos en zet een werkman aan het werk.',
-  'Ook steen komt niet vanzelf. Stuur een werkman naar de steengroeve.',
-  'Je volk groeit. Er is een dak nodig voor nieuwe werklui.',
-  'De winter komt eraan. Zonder hout geen vuur en geen schepen.',
-  'Wie de zee op gaat, moet het dorp bewaken. Bouw een uitkijktoren.',
-  'Jarl Ragnvald woont op het eiland hiernaast. Zijn hal zit vol hout en steen. Tijd voor je eerste tocht.',
-  'Op een klein eiland staat een klooster vol zilver. Er zijn bijna geen verdedigers.',
-  'Een sterke jarl heeft een grote hal. Dan kun je meer bouwen en meer schepen uitsturen.',
-  'De smid maakt betere bijlen en schilden. Daarmee worden je krijgers sterker.',
-  'Sigrun en Hallbjorn hebben gehoord wat je deed. Kom ze voor.',
-  'Als de fjord bevriest, komen zij naar jou. Zorg dat je torens klaarstaan.',
-  'Je naam wordt bekend in het noorden. Laat zien dat je hal de grootste is.',
-  'Jarl Thyra heeft werptorens en een wachthuis. Neem je beste krijgers mee.',
-  'In het oosten wonen twee machtige jarls. Hun eilanden zijn groot en goed verdedigd.',
-  'Drie kloosters, drie schatkisten. Haal al het zilver op.',
-  'Een koning heeft een hal die van ver te zien is.',
-  'Ketil en Asta zijn de sterkste jarls tot nu toe. Gebruik je godenkrachten goed.',
-  'Nog twee jarls staan tussen jou en de troon van het noorden.',
-];
+export const VERHAAL = LEVELS.map(l => l.verhaal); // (oud) per level de opdracht
