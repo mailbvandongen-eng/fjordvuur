@@ -99,9 +99,15 @@ export function maakNatuur(vorm, bezet, rnd) {
 
 // ---------- eigen eiland: begin, bouwen, grondstoffen ----------
 export const THUIS_ZAAD = 4242, THUIS_STRAAL = 5;
-export function nieuwSpel(nu = Date.now()) {
+// leeg = het echte begin (Bob 20-12): een leeg eiland, alleen je schepen, bos en steen. Zonder leeg: een gevestigd dorp (tests).
+export function nieuwSpel(nu = Date.now(), { leeg = false } = {}) {
   const g = (type, q, r, niveau = 1) => ({ id: type + q + '_' + r, type, niveau, q, r, sinds: nu, bouwTot: 0 });
-  return {
+  if (leeg) return {
+    versie: 1, levelVersie: 2, grond: { hout: 350, steen: 200, zilver: 100 }, gebouwen: [],
+    schepen: ['berserker', 'berserker'], smidse: { berserker: 0, schildmaagd: 0, bijlwerper: 0, volva: 0 },
+    verslagen: {}, tochten: 0, seizoen: 'zomer', winters: 0, gemaakt: nu, schatting: {}, level: 0, stats: { hout: 0, steen: 0, zilver: 0, winterGehouden: 0 },
+  };
+  return { levelVersie: 2,
     versie: 1, grond: { hout: 400, steen: 300, zilver: 120 },
     gebouwen: [g('hal', 0, 0), g('zagerij', 2, -1), g('groeve', -2, 1), g('toren', 1, 1), g('huis', -1, -1)],
     schepen: ['berserker', 'berserker'], smidse: { berserker: 0, schildmaagd: 0, bijlwerper: 0, volva: 0 },
@@ -122,6 +128,7 @@ export function voegToe(spel, erbij) {
 }
 // Mag hier gebouwd worden?
 export function magBouwen(spel, vorm, type, q, r) {
+  if (type === 'hal' ? heeftHal(spel) : !heeftHal(spel)) return type === 'hal' ? 'aantal' : 'hal'; // eerst de hal
   if (GEBOUWEN[type]?.natuur) return 'natuur';
   const h = vorm.land.get(sleutel(q, r)); if (!h || h.kust) return 'plek';
   if (spel.gebouwen.some(g => g.q === q && g.r === r)) return 'plek';
@@ -138,7 +145,7 @@ export function natuurAanvullen(spel, vorm, nu = Date.now()) {
     .map(t => ({ t, v: hexAfstand(t, { q: 0, r: 0 }) + rnd() * 1.5 })).sort((a, b) => b.v - a.v).map(x => x.t);
   for (const type of NATUUR) while (aantalVan(spel, type) < (AANTAL[type]?.[h] ?? 0) && vrij.length) {
     const t = vrij.shift();
-    const g = { id: type + t.q + '_' + t.r, type, niveau: 1, q: t.q, r: t.r, sinds: nu, bouwTot: 0 };
+    const g = { id: type + t.q + '_' + t.r, type, niveau: 0, q: t.q, r: t.r, sinds: nu, bouwTot: 0 }; // nog geen werkman: levert niets
     spel.gebouwen.push(g); erbij.push(g);
   }
   return erbij;
@@ -149,22 +156,28 @@ export function bouw(spel, vorm, type, q, r, nu = Date.now(), bouwtijd = 3.2) {
   const g = { id: type + q + '_' + r + '_' + nu, type, niveau: 1, q, r, sinds: nu, bouwTot: nu + bouwtijd * 1000 };
   spel.gebouwen.push(g); return { gebouw: g };
 }
+export const heeftHal = (spel) => spel.gebouwen.some(g => g.type === 'hal');
+// Werklui: elk woonhuis geeft er twee. Elk niveau van een bos of steengroeve kost één werkman.
+export const werklui = (spel) => 2 * aantalVan(spel, 'huis');
+export const werkluiBezet = (spel) => spel.gebouwen.filter(g => GEBOUWEN[g.type].natuur).reduce((s, g) => s + g.niveau, 0);
+export const werkluiVrij = (spel) => werklui(spel) - werkluiBezet(spel);
 export function magOpwaarderen(spel, g) {
   if (g.niveau >= MAX_NIVEAU) return 'max';
-  if (g.type !== 'hal' && g.niveau >= halNiveau(spel)) return 'hal';
+  if (GEBOUWEN[g.type].natuur && werkluiVrij(spel) <= 0) return 'werklui';
+  if (g.type !== 'hal' && g.niveau >= halNiveau(spel) && !(GEBOUWEN[g.type].natuur && g.niveau === 0)) return 'hal';
   if (!kanBetalen(spel, kosten(g.type, g.niveau + 1))) return 'geld';
   return null;
 }
 export function opwaarderen(spel, g, nu = Date.now(), bouwtijd = 3.2) {
   const fout = magOpwaarderen(spel, g); if (fout) return { fout };
   verzamel(spel, g, nu); // eerst ophalen wat er klaar ligt
-  betaal(spel, kosten(g.type, g.niveau + 1)); g.niveau++; g.bouwTot = nu + (GEBOUWEN[g.type].natuur ? 0 : bouwtijd * 1000); // natuur: meer werklui, geen steigers
+  betaal(spel, kosten(g.type, g.niveau + 1)); if (g.niveau === 0) g.sinds = nu; g.niveau++; g.bouwTot = nu + (GEBOUWEN[g.type].natuur ? 0 : bouwtijd * 1000); // natuur: meer werklui, geen steigers
   if (g.type === 'hal') { while (spel.schepen.length < schepenVoor(g.niveau)) spel.schepen.push('berserker'); }
   return { ok: true };
 }
 // Wat ligt er klaar bij een grondstofgebouw?
 export function klaarLigt(g, nu = Date.now()) {
-  const soort = GEBOUWEN[g.type].maakt; if (!soort) return 0;
+  const soort = GEBOUWEN[g.type].maakt; if (!soort || !g.niveau) return 0;
   const vanaf = Math.max(g.sinds, g.bouwTot || 0);
   const min = Math.max(0, (nu - vanaf) / 60000);
   return Math.floor(Math.min(min, OPSLAG_MIN) * opbrengst(g.niveau));
@@ -547,6 +560,8 @@ export function speelStrijdDoor(st, { slim = true, dt = 0.1 } = {}) {
 // ---------- levels ----------
 export function bijwerkenOud(spel) { // opslag van 1.0/1.1: levels en tellers erbij
   if (spel.level === undefined) spel.level = 0;
+  // levels van vóór het nieuwe begin (1.6.0): er kwamen vijf levels vóór; oude nummers schuiven op
+  if (!spel.levelVersie) { spel.level = spel.level === 0 ? 4 : spel.level === 1 ? 5 : spel.level + 5; spel.levelVersie = 2; }
   spel.stats ||= { hout: 0, steen: 0, zilver: 0, winterGehouden: 0 };
   if (!spel.schatting) { spel.schatting = {}; for (const id of Object.keys(spel.verslagen)) if (id.startsWith('j')) spel.schatting[id] = Date.now(); }
   return spel;

@@ -130,11 +130,12 @@ for (const e of eil) {
 {
   const { LEVELS } = await import('../src/data.js');
   const { levelStand, levelGehaald, bijwerkenOud } = await import('../src/regels.js');
-  const sp = nieuwSpel(0); ok(sp.level === 0 && !levelStand(sp).klaar, 'level 1 nog niet gehaald bij het begin');
-  const oud = { ...nieuwSpel(0) }; delete oud.level; delete oud.stats; bijwerkenOud(oud); ok(oud.level === 0 && oud.stats.hout === 0, 'oude opslag krijgt levels');
+  const sp = nieuwSpel(0); sp.level = 4; ok(!levelStand(sp).klaar, 'level 5 (tweede huis) nog niet gehaald in een gevestigd dorp');
+  const oud = { ...nieuwSpel(0) }; delete oud.level; delete oud.stats; delete oud.levelVersie; bijwerkenOud(oud); ok(oud.level === 4 && oud.stats.hout === 0, 'oude opslag krijgt levels, op de goede plek');
+  const oud2 = { ...nieuwSpel(0), level: 3 }; delete oud2.levelVersie; bijwerkenOud(oud2); ok(oud2.level === 8 && LEVELS[8].naam === 'Zilver uit het klooster', 'oude levelnummers schuiven op');
   for (const l of LEVELS) { const [a, b] = l.tel(sp); ok(Number.isFinite(a) && b > 0 && a <= b, 'level telt: ' + l.naam); ok(l.doel.length < 60, 'doel kort: ' + l.naam); }
   sp.gebouwen.push({ id: 'h2', type: 'huis', niveau: 1, q: 3, r: 0, sinds: 0, bouwTot: 0 });
-  const z0 = sp.grond.steen; const r = levelGehaald(sp); ok(r && sp.level === 1 && sp.grond.steen > z0, 'level 1 gehaald met beloning');
+  const z0 = sp.grond.steen; const r = levelGehaald(sp); ok(r && sp.level === 5 && sp.grond.steen > z0, 'level gehaald met beloning');
   ok(!levelGehaald(sp), 'level 2 niet vanzelf');
   verzamel(sp, sp.gebouwen.find(g => g.type === 'zagerij'), 400 * 60000); ok(sp.stats.hout > 0, 'opgehaald hout telt');
 }
@@ -152,7 +153,7 @@ for (const e of eil) {
   sp.gebouwen.find(g => g.type === 'hal').niveau = 3; natuurAanvullen(sp, vorm, 0);
   ok(sp.gebouwen.filter(g => g.type === 'zagerij').length === AANTAL.zagerij[3], 'grotere hal: meer bos');
   ok(buitSoorten('zagerij').length === 0 && buitSoorten('groeve').length === 0 && buitSoorten('huis').includes('hout'), 'buit ligt in huizen en hal, niet in de natuur');
-  const z = sp.gebouwen.find(g => g.type === 'zagerij'); sp.grond = { hout: 1e5, steen: 1e5, zilver: 1e5 };
+  const z = sp.gebouwen.find(g => g.type === 'zagerij'); sp.grond = { hout: 1e5, steen: 1e5, zilver: 1e5 }; for (let i = 0; i < 4; i++) sp.gebouwen.push({ id: 'hx' + i, type: 'huis', niveau: 1, q: 30, r: i, sinds: 0, bouwTot: 0 });
   ok(opwaarderen(sp, z, 5000).ok && z.bouwTot === 5000, 'bos verbeteren: meer werklui, geen bouwtijd');
   const e = eil.find(x => x.soort === 'jarl'), d = maakVijandEiland(e), st = strijdTegen(sp, e, d);
   ok(st.gebouwen.every(g => !GEBOUWEN[g.type].natuur) && d.gebouwen.some(g => GEBOUWEN[g.type].natuur), 'vijandelijk bos staat er wel, maar is geen doelwit');
@@ -170,5 +171,29 @@ for (const e of eil) {
   const d = maakVijandEiland(j0), st = strijdTegen(nieuwSpel(0), j0, d); st.land(0, 0, 40); st.land(1, 0, -40); for (let i = 0; i < 40; i++) st.stap(0.1);
   const doel = st.gebouwen.find(g => !g.hoofd); st.stuurRaaf(doel.x, doel.z, 1);
   ok(st.krijgers.filter(k => k.schip === 1).every(k => k.doel === doel) && st.krijgers.filter(k => k.schip === 0).every(k => k.doel !== doel || !k.punt), 'raaf stuurt alleen de gekozen groep');
+}
+// het nieuwe begin (Bob 20-12): leeg eiland, eerst hal, dan huis, dan werklui
+{
+  const { natuurAanvullen, werkluiVrij, levelStand, levelGehaald } = await import('../src/regels.js');
+  const sp = nieuwSpel(0, { leeg: true }); natuurAanvullen(sp, thuis, 0);
+  ok(!sp.gebouwen.some(g => !GEBOUWEN[g.type].natuur), 'leeg eiland: alleen bos en steen');
+  ok(sp.gebouwen.some(g => g.type === 'zagerij') && sp.gebouwen.every(g => g.niveau === 0), 'bos en steen liggen er, zonder werklui');
+  ok(klaarLigt(sp.gebouwen[0], 3600000) === 0, 'zonder werkman geen hout');
+  const vrij = thuis.binnen.filter(h => !sp.gebouwen.some(g => g.q === h.q && g.r === h.r));
+  ok(magBouwen(sp, thuis, 'huis', vrij[0].q, vrij[0].r) === 'hal', 'zonder hal niets anders bouwen');
+  ok(levelStand(sp).l.naam === 'Aan land', 'eerste doel: de hal');
+  ok(bouw(sp, thuis, 'hal', vrij[0].q, vrij[0].r, 0).gebouw, 'de hal kan van de bootvoorraad');
+  ok(magBouwen(sp, thuis, 'hal', vrij[1].q, vrij[1].r) === 'aantal', 'maar één hal');
+  sp.gebouwen.find(g => g.type === 'hal').bouwTot = 0; levelGehaald(sp);
+  const bos = sp.gebouwen.find(g => g.type === 'zagerij');
+  ok(magOpwaarderen(sp, bos) === 'werklui', 'zonder huis geen werkman voor het bos');
+  ok(bouw(sp, thuis, 'huis', vrij[1].q, vrij[1].r, 0).gebouw && werkluiVrij(sp) === 2, 'een huis geeft twee werklui');
+  ok(opwaarderen(sp, bos, 1000).ok && bos.niveau === 1 && werkluiVrij(sp) === 1, 'werkman naar het bos, gratis');
+  ok(klaarLigt(bos, 1000 + 600000) > 0, 'nu komt er hout');
+  const gr = sp.gebouwen.find(g => g.type === 'groeve'); ok(opwaarderen(sp, gr, 1000).ok && werkluiVrij(sp) === 0, 'werkman naar de groeve');
+  const bos2 = sp.gebouwen.filter(g => g.type === 'zagerij')[1]; ok(magOpwaarderen(sp, bos2) === 'werklui', 'alle werklui aan het werk: eerst een huis erbij');
+  sp.grond = { hout: 1e5, steen: 1e5, zilver: 1e5 }; for (const g of sp.gebouwen) g.bouwTot = 0;
+  let n = 0; while (levelGehaald(sp) && n < 10) n++;
+  ok(levelStand(sp).l.naam === 'Het eerste dorp', 'levels in de goede volgorde: ' + levelStand(sp).l.naam);
 }
 console.log(`${n - fout}/${n} goed`); if (fout) process.exit(1);

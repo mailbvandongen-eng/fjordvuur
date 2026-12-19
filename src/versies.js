@@ -1,6 +1,16 @@
 // Eén vaste plek voor het versienummer. Bovenaan de nieuwste. Korte uitleg in gewone taal.
 export const VERSIES = [
   {
+    versie: '1.6.0', datum: '20 december 2026',
+    tekst: [
+      'Een nieuw begin: je landt met je schepen op een leeg eiland. Er staan alleen tenten, bos en steen.',
+      'Eerst bouw je de mede-hal, dan een woonhuis. Elk huis geeft je twee werklui.',
+      'Zonder werkman levert een bos of steengroeve niets. Tik erop en kies Werkman aanstellen.',
+      'Wat je nog niet kunt gebruiken is grijs, met een slotje. De zee gaat open als je dorp klaar is voor de eerste tocht.',
+      'Wie al speelde, gaat gewoon verder bij het level waar hij was.',
+    ],
+  },
+  {
     versie: '1.5.0', datum: '19 december 2026',
     tekst: [
       'Elk level is nu een missie met een korte opdracht, zoals in een echte campagne.',

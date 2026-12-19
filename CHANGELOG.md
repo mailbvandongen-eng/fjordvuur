@@ -1,5 +1,10 @@
 # Fjordvuur — wijzigingen
 
+## 1.6.0 — 20 december 2026
+- Nieuw begin (Bob 20-12: 'direct grondstoffen ophalen slaat nergens op'): `nieuwSpel(nu, { leeg: true })` = leeg eiland met kamp (tenten), bos en steengroeve op niveau 0 (geen werkman, levert niets). Eerst de hal (200 hout, 120 steen van de boot), dan huizen (2 werklui per huis), dan werklui naar bos en groeve (`werkluiVrij`, `magOpwaarderen` → 'werklui').
+- Vijf nieuwe levels vooraan (hal, huis, houthakker, steenhouwer, uitkijktoren); oude opslag schuift mee (`levelVersie: 2`). Zeekaart op slot tot het level 'De eerste tocht'.
+- Getest: tools/test.mjs (957, met het hele nieuwe begin), tools/speel.cjs (begin tot en met plunderen).
+
 ## 1.5.0 — 19 december 2026
 - Na onderzoek naar Boom Beach en Warcraft 2 (Bob: 'neem de beste spelelementen over'): campagne-opdracht per level (`VERHAAL`, WC2), schatting van verslagen jarls die per uur oploopt tot 8 uur (`schattingKlaar`/`haalSchatting`, zoals de grondstofeilanden in Boom Beach), groepen apart sturen met de raaf (WC2-achtige besturing).
 - Runestenen (zoals de standbeelden in Boom Beach) niet gebouwd: geen goed vrij model gevonden.

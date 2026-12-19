@@ -55,6 +55,8 @@ export const NATUUR = Object.keys(AANTAL).filter(t => GEBOUWEN[t].natuur);
 export const BOUWTIJD = 3.2; // seconden: steigers en hamers, geen wachttijd om te kopen
 
 export function kosten(type, niveau) { // kosten om naar dit niveau te gaan (1 = nieuw bouwen)
+  if (type === 'hal' && niveau === 1) return { hout: 200, steen: 120 }; // de eerste hal: van wat je op de boot meenam
+  if (GEBOUWEN[type].natuur && niveau === 1) return {}; // de eerste werkman in een bos of groeve: alleen een vrije werkman nodig
   const k = GEBOUWEN[type].kosten || {}, f = Math.pow(niveau, 1.75);
   return Object.fromEntries(Object.entries(k).map(([g, v]) => [g, Math.round(v * f / 10) * 10]));
 }
@@ -117,8 +119,13 @@ const verslagen = (s, ids) => ids.filter(id => s.verslagen[id]).length;
 const telType = (s, t, niv = 1) => s.gebouwen.filter(g => g.type === t && g.niveau >= niv && !(g.bouwTot > Date.now())).length;
 const hal = (s) => (s.gebouwen.find(g => g.type === 'hal') || { niveau: 1 }).niveau;
 export const LEVELS = [
+  { naam: 'Aan land', doel: 'Bouw je mede-hal', beeld: 'g_hal', tel: s => [Math.min(1, telType(s, 'hal')), 1], beloning: { hout: 150, steen: 100 } },
+  { naam: 'Een dak', doel: 'Bouw een woonhuis voor je werklui', beeld: 'g_huis', tel: s => [Math.min(1, telType(s, 'huis')), 1], beloning: { hout: 100 } },
+  { naam: 'Houthakkers', doel: 'Zet een werkman aan het werk in het bos', beeld: 'g_zagerij', tel: s => [Math.min(1, telType(s, 'zagerij')), 1], beloning: { steen: 80 } },
+  { naam: 'Steenhouwers', doel: 'Zet een werkman aan het werk in de steengroeve', beeld: 'g_groeve', tel: s => [Math.min(1, telType(s, 'groeve')), 1], beloning: { hout: 120 } },
   { naam: 'Het eerste dorp', doel: 'Bouw een tweede woonhuis', beeld: 'g_huis', tel: s => [Math.min(2, telType(s, 'huis')), 2], beloning: { steen: 150 } },
   { naam: 'Hout voor de winter', doel: 'Haal 300 hout op uit het bos', beeld: 'hout', tel: s => [Math.min(300, s.stats?.hout || 0), 300], beloning: { zilver: 100 } },
+  { naam: 'De wacht', doel: 'Bouw een uitkijktoren', beeld: 'g_toren', tel: s => [Math.min(1, telType(s, 'toren')), 1], beloning: { zilver: 80 } },
   { naam: 'De eerste tocht', doel: 'Plunder het eiland van Jarl Ragnvald', beeld: 'r_hal', tel: s => [verslagen(s, ['j0']), 1], beloning: { hout: 200, steen: 200 } },
   { naam: 'Zilver uit het klooster', doel: 'Plunder het klooster', beeld: 'r_klooster', tel: s => [verslagen(s, ['k0']), 1], beloning: { zilver: 200 } },
   { naam: 'Een grotere hal', doel: 'Maak je mede-hal niveau 2', beeld: 'g_hal', tel: s => [Math.min(2, hal(s)), 2], beloning: { hout: 300, steen: 300 } },
@@ -144,8 +151,13 @@ export const VERDEDIGERS = {
 
 // Korte opdracht per level, zoals een missie in een campagne (B1, hooguit twee zinnen)
 export const VERHAAL = [
-  'Je volk groeit. Er is een dak nodig voor nieuwe krijgers.',
+  'Je schepen liggen op het strand van een leeg eiland. Er is bos en steen, maar nog geen dorp. Begin met een hal.',
+  'Wie gaat er werken? Bouw eerst een huis. Elk huis geeft je twee werklui.',
+  'Het bos staat vol bomen, maar zonder houthakker komt er geen hout. Tik op het bos en zet een werkman aan het werk.',
+  'Ook steen komt niet vanzelf. Stuur een werkman naar de steengroeve.',
+  'Je volk groeit. Er is een dak nodig voor nieuwe werklui.',
   'De winter komt eraan. Zonder hout geen vuur en geen schepen.',
+  'Wie de zee op gaat, moet het dorp bewaken. Bouw een uitkijktoren.',
   'Jarl Ragnvald woont op het eiland hiernaast. Zijn hal zit vol hout en steen. Tijd voor je eerste tocht.',
   'Op een klein eiland staat een klooster vol zilver. Er zijn bijna geen verdedigers.',
   'Een sterke jarl heeft een grote hal. Dan kun je meer bouwen en meer schepen uitsturen.',

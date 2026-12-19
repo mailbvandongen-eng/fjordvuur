@@ -193,3 +193,13 @@ svg.ic { width: 58%; height: 58%; fill: none; stroke: currentColor; stroke-width
 @keyframes wijs { to { box-shadow: 0 0 0 6px #ffcf4a, 0 0 26px 8px rgba(255, 207, 74, 0.9); } }
 .levelKaart .verhaal { margin: 4px 6px 2px; font-size: 16px; line-height: 1.4; color: var(--zacht); }
 .schipKaart.groep { border-color: rgba(127, 182, 255, 0.9); }
+.grijs { filter: grayscale(1); opacity: 0.6; }
+.maakt.grijs { filter: none; opacity: 0.55; }
+.maakt.werklui img { width: 44px; height: 44px; }
+.maakt.werklui .leeg { flex: 1; }
+.maakt.werklui .vrij { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
+.maakt.werklui .vrij img { width: 32px; height: 32px; }
+.grootRond.dicht { filter: grayscale(1) brightness(0.8); }
+.grootRond .slotje { position: absolute; right: -4px; bottom: -4px; width: 30px; height: 30px; border-radius: 50%; background: #333; color: #fff; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; }
+.grootRond .slotje svg.ic { width: 60%; height: 60%; }
+.grootRond.schud { animation: schud .4s; }
