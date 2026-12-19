@@ -97,7 +97,11 @@ function zweef(x, y, g, n) {
 
 // ---------- onderblad ----------
 let bladSluit = null;
-function openBlad(html, bijSluiten) { sluitBlad(); $('bladInhoud').innerHTML = html; toon('blad', true); bladSluit = bijSluiten; geluid.speel('doek', { volume: 0.3 }); }
+function openBlad(html, bijSluiten) { sluitBlad(); $('bladInhoud').innerHTML = html; toon('blad', true); bladSluit = bijSluiten; bladOpen = performance.now(); geluid.speel('doek', { volume: 0.3 }); }
+// iPhone: de tik die het blad opent, geeft daarna nog een 'klik' op de plek van je vinger. Die klik negeren we,
+// anders koos hij meteen het kaartje dat onder je vinger verscheen (Bob 19-12: 'hij bouwt gewoon direct een huis').
+let bladOpen = 0;
+$('blad').addEventListener('click', (e) => { if (performance.now() - bladOpen < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
 function sluitBlad() { if ($('blad').classList.contains('verborgen')) return; toon('blad', false); const f = bladSluit; bladSluit = null; f?.(); }
 $('bladDicht').innerHTML = ic('x'); $('bladDicht').addEventListener('click', sluitBlad);
 
@@ -591,6 +595,59 @@ function levelFeest() {
   $('levelVerder').addEventListener('click', () => { if (LEVELS[spel.level]) levelKaart(); else sluitBlad(); });
 }
 $('levelPil').addEventListener('click', () => { geluid.start(); levelKaart(); });
+
+// ---------- wijzer: waar moet je tikken voor het doel van nu? ----------
+const HINT = ['bouw:huis', 'ophalen', 'plunder:j0', 'plunder:k0', 'op:hal', 'smidse', 'plunder:j1,j2', 'winter', 'op:hal', 'plunder:j3', 'plunder:j4,j5', 'plunder:k0,k1,k2', 'op:hal', 'plunder:j6,j7', 'plunder:j8,j9'];
+let laatsteTik = 0;
+addEventListener('pointerdown', () => { laatsteTik = performance.now(); }, true);
+function wijsDoel() {
+  // geeft { x, y } op het scherm, of { el } voor een knop die moet oplichten, of null
+  if (!spel || intro || !(modus === 'thuis' || modus === 'kaart') || !$('menu').classList.contains('verborgen') || !$('begin').classList.contains('verborgen')) return null;
+  const s = levelStand(spel); if (s.uit || s.klaar) return null;
+  const [soort, wat] = (HINT[s.level] || '').split(':');
+  const bladOpen = !$('blad').classList.contains('verborgen');
+  const opTegel = (q, r, y = 0.4) => { const { x, z } = hexNaarXZ(q, r); const p = w.naarScherm(x, y, z); return { x: p.x, y: p.y }; };
+  const gebouw = (type) => spel.gebouwen.find(g => g.type === type && !(g.bouwTot > Date.now()));
+  if (modus === 'kaart') {
+    if (soort === 'plunder') {
+      if (bladOpen) return { el: $('plunder') };
+      const id = wat.split(',').find(i => !spel.verslagen[i]); const e = EILANDEN.find(x => x.id === id);
+      if (e && kaartEilanden.some(k => k.e === e)) { const p = w.naarScherm(e.x, 0.5, e.z); return { x: p.x, y: p.y }; }
+      return null;
+    }
+    return { el: $('naarHuis') };
+  }
+  // thuis
+  if (soort === 'bouw' || soort === 'smidse') {
+    const type = soort === 'smidse' ? 'smidse' : wat;
+    if (soort === 'smidse' && gebouw('smidse')) { if (bladOpen) return { el: $('bladInhoud').querySelector('[data-smidse]:not([disabled])') }; const g = gebouw('smidse'); return opTegel(g.q, g.r, 1.2); }
+    if (bladOpen) return { el: $('bladInhoud').querySelector(`.kaartje[data-type="${type}"]`) };
+    // een lege plek dicht bij de hal
+    const vrij = thuisVorm.binnen.filter(h => !spel.gebouwen.some(g => g.q === h.q && g.r === h.r)).sort((a, b) => Math.hypot(a.x, a.z) + (thuis?.beeld.heeftNatuur(a.q, a.r) ? 20 : 0) - Math.hypot(b.x, b.z) - (thuis?.beeld.heeftNatuur(b.q, b.r) ? 20 : 0))[0];
+    return vrij ? opTegel(vrij.q, vrij.r) : null;
+  }
+  if (soort === 'ophalen') {
+    if (bladOpen) return null;
+    for (const [id, b] of thuis?.bubbels || []) return { x: parseFloat(b.style.left), y: parseFloat(b.style.top) - 50 };
+    const g = spel.gebouwen.find(g => GEBOUWEN[g.type].maakt === 'hout'); return g ? opTegel(g.q, g.r, 1) : null;
+  }
+  if (soort === 'op') { const g = gebouw(wat); if (!g) return null; if (bladOpen) return { el: $('opwaarderen') }; return opTegel(g.q, g.r, 1.6); }
+  if (soort === 'plunder') return bladOpen ? null : { el: $('naarZee') };
+  if (soort === 'winter') return bladOpen ? null : { el: $(spel.seizoen === 'winter' ? 'verdedig' : 'naarZee') };
+  return null;
+}
+let gewezen = null;
+function stapWijzer() {
+  const d = performance.now() - laatsteTik > 2200 ? wijsDoel() : null;
+  const el = d?.el && !d.el.disabled ? d.el : null;
+  if (gewezen && gewezen !== el) { gewezen.classList.remove('wijs'); gewezen = null; }
+  if (el && el !== gewezen) { el.classList.add('wijs'); gewezen = el; }
+  const pijl = $('wijzer');
+  if (d && d.x !== undefined && d.x > 10 && d.y > 60 && d.x < innerWidth - 10 && d.y < innerHeight - 10) { pijl.style.left = d.x + 'px'; pijl.style.top = d.y + 'px'; pijl.classList.remove('verborgen'); }
+  else pijl.classList.add('verborgen');
+  requestAnimationFrame(stapWijzer);
+}
+requestAnimationFrame(stapWijzer);
 
 // =====================================================================
 // INTRO: de vloot vaart door de fjord naar huis

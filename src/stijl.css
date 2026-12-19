@@ -182,3 +182,12 @@ svg.ic { width: 58%; height: 58%; fill: none; stroke: currentColor; stroke-width
 #introTitel { position: absolute; left: 0; right: 0; top: 34%; margin: 0; text-align: center; color: #fff; font-size: min(17vw, 92px); letter-spacing: 3px; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.7), 0 0 40px rgba(255, 170, 60, 0.6); opacity: 0; transform: scale(0.9); transition: opacity 1.2s, transform 3s ease-out; }
 #introTitel.aan { opacity: 1; transform: scale(1); }
 #introOver { position: absolute; top: calc(11vh + 10px); right: calc(12px + var(--veilig-r)); min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid rgba(255, 255, 255, 0.5); background: rgba(0, 0, 0, 0.35); color: #fff; font-weight: 600; }
+
+/* Wijzer */
+#wijzer { position: fixed; z-index: 7; width: 0; height: 0; pointer-events: none; }
+#wijzer svg { position: absolute; left: -24px; top: -78px; width: 48px; height: 58px; fill: #ffcf4a; stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45)); animation: wip .8s ease-in-out infinite alternate; }
+#wijzer i { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #ffcf4a; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7); animation: ring 1.2s ease-out infinite; }
+@keyframes wip { to { transform: translateY(12px); } }
+@keyframes ring { from { transform: scale(0.6); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+.wijs { animation: wijs 0.9s ease-in-out infinite alternate !important; box-shadow: 0 0 0 4px #ffcf4a, 0 0 18px 4px rgba(255, 207, 74, 0.8) !important; }
+@keyframes wijs { to { box-shadow: 0 0 0 6px #ffcf4a, 0 0 26px 8px rgba(255, 207, 74, 0.9); } }

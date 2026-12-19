@@ -20,6 +20,13 @@ const ok = (v, wat) => { if (!v) { console.log('FOUT:', wat); process.exitCode =
   ok(await p.isVisible('#levelOk'), 'levelkaart na de intro'); await foto('02c-level1'); await p.click('#levelOk');
   await p.waitForTimeout(6000); await foto('02-thuis');
   ok(await p.isVisible('#levelPil'), 'doel zichtbaar');
+  // regressie (Bob 19-12): een tik met de vinger opent het bouwmenu en bouwt NIET meteen iets
+  await p.waitForTimeout(3200); ok(await p.evaluate(() => !document.getElementById('wijzer').classList.contains('verborgen')), 'wijzer laat zien waar je moet tikken'); await foto('02d-wijzer');
+  { const n0 = (await staat()).spel.gebouwen.length; const s0 = await p.evaluate(() => window.fjord.scherm(-2, 0));
+    await p.touchscreen.tap(s0.x, s0.y); await p.waitForTimeout(700);
+    ok(await p.isVisible('#blad') && (await staat()).spel.gebouwen.length === n0, 'vingertik: bouwmenu open, niets vanzelf gebouwd');
+    await p.waitForTimeout(2600); ok(await p.locator('.kaartje.wijs').count() === 1, 'in het bouwmenu licht het juiste gebouw op'); await foto('02e-menu-wijs');
+    await p.click('#bladDicht'); await p.waitForTimeout(300); }
   // 1. bouwen op een lege plek
   let s = await staat(); ok(s.modus === 'thuis', 'thuis na spelen');
   await tik(2, 1.7 * 2); await p.waitForTimeout(500); await foto('03-bouwblad');

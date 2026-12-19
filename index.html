@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="64x64" href="icon-64.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="src/stijl.css?v=1.4.0-a139b10e">
+<link rel="stylesheet" href="src/stijl.css?v=1.4.1-26e87487">
 </head>
 <body>
 <div id="spel"></div>
@@ -30,6 +30,9 @@
 
 <!-- Level: doel van nu -->
 <button id="levelPil" class="verborgen" aria-label="Doel"><img alt=""><span class="lt"><b></b><i><s></s></i></span></button>
+
+<!-- Wijzer: laat zien waar je moet tikken voor het doel van nu -->
+<div id="wijzer" class="verborgen"><i></i><svg viewBox="0 0 24 24"><path d="M15 4v8h4.5L12 20 4.5 12H9V4z"/></svg></div>
 
 <!-- Intro -->
 <div id="intro" class="verborgen"><div class="balkBoven"></div><div class="balkOnder"></div><p id="introTekst"></p><h1 id="introTitel">Fjordvuur</h1><button id="introOver">Overslaan</button></div>
@@ -98,8 +101,8 @@
 </div>
 
 <!-- versie -->
-<script type="importmap">{"imports":{"./src/data.js":"./src/data.js?v=1.4.0-a139b10e","./src/eilandbeeld.js":"./src/eilandbeeld.js?v=1.4.0-a139b10e","./src/geluid.js":"./src/geluid.js?v=1.4.0-a139b10e","./src/main.js":"./src/main.js?v=1.4.0-a139b10e","./src/regels.js":"./src/regels.js?v=1.4.0-a139b10e","./src/strijdbeeld.js":"./src/strijdbeeld.js?v=1.4.0-a139b10e","./src/versies.js":"./src/versies.js?v=1.4.0-a139b10e","./src/wereld.js":"./src/wereld.js?v=1.4.0-a139b10e","./lib/meshopt_decoder.mjs":"./lib/meshopt_decoder.mjs?v=1.4.0-a139b10e","./lib/three-addons.js":"./lib/three-addons.js?v=1.4.0-a139b10e","./lib/three.module.js":"./lib/three.module.js?v=1.4.0-a139b10e"}}</script>
-<script type="module" src="./src/main.js?v=1.4.0-a139b10e"></script>
+<script type="importmap">{"imports":{"./src/data.js":"./src/data.js?v=1.4.1-26e87487","./src/eilandbeeld.js":"./src/eilandbeeld.js?v=1.4.1-26e87487","./src/geluid.js":"./src/geluid.js?v=1.4.1-26e87487","./src/main.js":"./src/main.js?v=1.4.1-26e87487","./src/regels.js":"./src/regels.js?v=1.4.1-26e87487","./src/strijdbeeld.js":"./src/strijdbeeld.js?v=1.4.1-26e87487","./src/versies.js":"./src/versies.js?v=1.4.1-26e87487","./src/wereld.js":"./src/wereld.js?v=1.4.1-26e87487","./lib/meshopt_decoder.mjs":"./lib/meshopt_decoder.mjs?v=1.4.1-26e87487","./lib/three-addons.js":"./lib/three-addons.js?v=1.4.1-26e87487","./lib/three.module.js":"./lib/three.module.js?v=1.4.1-26e87487"}}</script>
+<script type="module" src="./src/main.js?v=1.4.1-26e87487"></script>
 <!-- /versie -->
 </body>
 </html>

@@ -1,5 +1,10 @@
 # Fjordvuur — wijzigingen
 
+## 1.4.1 — 19 december 2026
+- Reparatie: iOS stuurt na de tik die het onderblad opent nog een klik op dezelfde plek; die koos direct het kaartje onder de vinger (Woonhuis). Klikken binnen 450 ms na openen worden genegeerd. Regressietest met een echte vingertik in tools/speel.cjs.
+- Wijzer: gouden pijl op de plek waar je moet tikken voor het huidige level (na 2 s niets doen); in een blad licht de juiste knop op.
+- Waarom: Bob 19-12: 'hij bouwt direct een huis' en 'level twee, geen idee hoe'.
+
 ## 1.4.0 — 19 december 2026
 - Vikinghelm (Michael Fuchs, CC BY) in plaats van de berenmuts; völva zonder tovenaarshoed.
 - Verhoudingen: gebouwen 1,3–1,6× groter (huis ~3× een krijger), krijgers 0,44 → 0,26.

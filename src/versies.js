@@ -1,6 +1,13 @@
 // Eén vaste plek voor het versienummer. Bovenaan de nieuwste. Korte uitleg in gewone taal.
 export const VERSIES = [
   {
+    versie: '1.4.1', datum: '19 december 2026',
+    tekst: [
+      'Gerepareerd: op de iPhone bouwde een tik meteen een huis. Nu kies je eerst zelf wat je bouwt.',
+      'Een gouden pijl wijst aan waar je moet tikken voor je doel. In een menu licht de juiste knop op.',
+    ],
+  },
+  {
     versie: '1.4.0', datum: '19 december 2026',
     tekst: [
       'Echte Vikingen: geen berenmuts meer maar een helm met hoorns.',
